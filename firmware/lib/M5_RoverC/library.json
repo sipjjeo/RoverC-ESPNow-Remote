@@ -1,0 +1,10 @@
+{
+  "name": "M5-RoverC",
+  "version": "0.0.1",
+  "description": "Driver for M5Stack RoverC / RoverC-Pro (I2C 0x38)",
+  "keywords": "M5Stack RoverC",
+  "authors": { "name": "M5Stack", "url": "http://www.m5stack.com" },
+  "repository": { "type": "git", "url": "https://github.com/m5stack/M5-RoverC.git" },
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}

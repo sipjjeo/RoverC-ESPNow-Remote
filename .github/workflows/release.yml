@@ -1,0 +1,75 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v3.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('**/platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install -U platformio
+
+      - name: Build master (StickC Plus2)
+        run: pio run -d firmware
+
+      - name: Build remote (Cardputer ADV)
+        run: pio run -d remote-cardputer
+
+      - name: Collect merged binaries
+        run: |
+          mkdir -p dist
+          cp firmware/RoverC_Master_merged.bin dist/
+          cp remote-cardputer/RoverC_Remote_merged.bin dist/
+          ls -l dist/
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.bin
+          generate_release_notes: true
+          body: |
+            ## 🤖📡 RoverC ESP-NOW Remote
+
+            ### 📦 固件下载
+
+            | 附件 | 目标设备 | 烧录地址 |
+            | --- | --- | --- |
+            | `RoverC_Master_merged.bin` | M5StickC Plus2 主控 | `0x0` |
+            | `RoverC_Remote_merged.bin` | M5Stack Cardputer ADV 遥控器 | `0x0` |
+
+            两个 bin 均为 bootloader + partitions + app 的合并镜像，M5Burner 或
+            `esptool` 直接烧录到 `0x0` 即可。
+
+            ### ⚠️ 注意
+
+            - 主控与遥控端必须**烧录同一版本**，协议头不一致会被直接丢弃
+            - 首次使用请两端同时上电，等待自动扫信道配对（通常 1~3 秒）
+            - 配对失败时：主控长按 A 键 1.2s、遥控端按 `P` 键，强制重新扫描
