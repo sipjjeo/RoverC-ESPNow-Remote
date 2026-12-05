@@ -1,6 +1,6 @@
 /*
  * ==================================================================
- *  RoverC Remote  v3.0   -   M5Stack Cardputer ADV
+ *  RoverC Remote  v3.2.1   -   M5Stack Cardputer ADV
  *  ESP-NOW 信道自动配对 + 仪表盘 Dashboard + 陀螺仪体感控制
  * ==================================================================
  *  硬件: ESP32-S3FN8 / 1.14" 240x135 / 56 键(TCA8418) / BMI270
@@ -655,7 +655,7 @@ void setup() {
 
     Serial.begin(115200);
     delay(100);
-    Serial.println("\n[remote] RoverC Remote v3.0 (Cardputer ADV, ch pairing)");
+    Serial.println("\n[remote] RoverC Remote v3.2.1 (Cardputer ADV, ch pairing)");
 
     imuOk = M5.Imu.isEnabled();
     Serial.printf("[remote] IMU=%s\n", imuOk ? "BMI270 OK" : "NOT FOUND");
@@ -682,7 +682,7 @@ void setup() {
     canvas.print("ROVERC REMOTE");
     canvas.setTextSize(1);
     canvas.setCursor(20, 70);
-    canvas.printf("v3.0  ch pairing  saved=%d", (int)savedCh);
+    canvas.printf("v3.2.1  ch pairing  saved=%d", (int)savedCh);
     canvas.pushSprite(0, 0);
     M5.Speaker.tone(2000, 80);
 }

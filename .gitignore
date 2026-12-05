@@ -9,6 +9,7 @@
 *.map
 firmware/*.bin
 remote-cardputer/*.bin
+remote-sticks3/*.bin
 
 # 编辑器 / 系统
 .vscode/
@@ -22,5 +23,6 @@ __pycache__/
 
 # 本地覆盖配置（放自己的串口、库路径等）
 platformio_override.ini
+
 # M5Burner 发布产物
 release/*.bin

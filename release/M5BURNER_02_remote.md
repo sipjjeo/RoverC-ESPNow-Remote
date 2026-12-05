@@ -1,6 +1,6 @@
-# 📤 M5Burner 发布资料 ② — 遥控端 (M5Stack Cardputer ADV)
+# 📤 M5Burner 发布资料 ② — 遥控端 A (M5Stack Cardputer ADV)
 
-> 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
+> 版本 v3.2.1 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
 
 ---
 
@@ -8,18 +8,18 @@
 
 | 表单字段 | 填写内容 |
 | --- | --- |
-| **固件名称** | `RoverC Remote v3.1.0` |
+| **固件名称** | `RoverC Remote (Cardputer ADV) v3.2.1` |
 | **固件类型** | `工具` |
 | **适配设备** | `Cardputer ADV` |
 | **固件描述** | 见下方「固件描述」 |
-| **版本号** | `3.1.0` |
+| **版本号** | `3.2.1` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_remote.png` (800×600) |
-| **固件文件** | `release/RoverC_Remote_v3.1.0_M5Burner.bin` (1,026,384 B) |
+| **固件文件** | `release/RoverC_Remote_CardputerADV_merged.bin` |
 
 > **适配设备** 在下拉里搜 `Cardputer ADV`（页面显示为 "Cardputer ADV"，共 326 个固件）。
-> 注意别选成 `Cardputer`（标准版，无 BMI270 体感），本固件需要 ADV 版。
+> ⚠️ 注意别选成 `Cardputer`（标准版，无 BMI270 体感），本固件需要 ADV 版。
 
 ---
 
@@ -29,6 +29,7 @@
 RoverC 麦轮小车 **遥控端固件** — M5Stack Cardputer ADV 手持遥控器。
 
 通过 ESP-NOW 2.4G 直连控制 RoverC 麦轮小车，带 240×135 仪表盘、56 键键盘和 BMI270 陀螺仪体感操控。
+与 M5Stack StickS3 遥控端同协议、可互换，同一辆车上两支同时开机也能各自工作。
 
 **功能**
 
@@ -60,7 +61,7 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack Cardputer ADV 手持遥控�
 
 **烧录说明**
 
-- 完整 flash 镜像，烧录地址 `0x0`
+- 完整 flash 镜像（bootloader + 分区表 + boot_app0 + app），烧录地址 `0x0`
 - **必须与 StickC Plus2 主控固件烧同一版本**（协议头 `ver=3`）
 - Cardputer ADV 的 `rotation 0` 本身就是 240×135 横屏，不要改成 1，否则画面会被挤到角落
 - 刷写会清空已记忆的信道，首次开机需与主控重新配对
@@ -71,16 +72,27 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack Cardputer ADV 手持遥控�
 ## 版本说明
 
 ```markdown
-## v3.1.0 — 稳定性
+## v3.2.1
+
+- 🤖 三端固件版本号统一为 v3.2.1（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
+- 📦 整包补齐 `boot_app0`（OTA 数据分区），M5Burner 烧录后 OTA 分区不再为空
+- 🔧 恢复 `merge_bin.py` 构建后置脚本，`pio run` 会自动产出 0x0 起始的完整整包
+- 📄 文档与发布流程同步更新
+
+## v3.2 — StickS3 遥控端
+
+- 📱 新增 M5Stack StickS3 (K150) 遥控端，与本端同协议、可互换
+- 🔧 主控固件零改动，两支遥控端共用同一套协议与配对逻辑
+
+## v3.1 — 稳定性
 
 - 🎲 扫描驻留加随机抖动（`420 + rand(0..160)` ms）、起始信道随机，修复两端同周期导致的相位锁死
 - 📡 扫描期改为每 150ms 持续发帧，不再只在换台瞬间广播
 - 😴 关闭 WiFi modem sleep（`esp_wifi_set_ps(WIFI_PS_NONE)`），避免省电模式掐断链路
 - 🎯 拿到主控 MAC 后注册单播 peer（`channel=0` 跟随射频），CMD 由广播改单播恢复 ACK 重传，收包率从 ~70% 提到接近满帧
 - 📊 心跳新增 `peer` 字段标识单播是否生效；新增 `[KEY]` 按键事件日志
-- 📦 补齐 `merge_bin.py`，产出 M5Burner 可用的单文件合并固件
 
-## v3.0.0 — ESP-NOW + 信道配对
+## v3.0 — ESP-NOW + 信道配对
 
 - 📡 遥控端由 PC exe 改为 M5Stack Cardputer ADV
 - 🧬 协议升级到 v3：按 `type` 区分 CMD / TELE / BEACON / HELLO
@@ -88,7 +100,7 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack Cardputer ADV 手持遥控�
 - 🎮 全新 240×135 dashboard + 独立配对画面，BMI270 体感控制，`R` 键翻转屏幕
 - 🐛 修复单次动作键失效、摇一摇误当开关、校准期沿用上帧输出、配色值写错、`peerRssi` 恒 0 改为按回传帧率算 LQ
 
-## v2.0.0 — Cardputer 遥控端首版
+## v2.0 — Cardputer 遥控端首版
 
 - ⌨️ 固定信道 6，键盘 + 体感双模式，串口心跳
 - 🔄 修正屏幕方向：`rotation 0` 才是 240×135 横屏

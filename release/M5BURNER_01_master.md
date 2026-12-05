@@ -1,6 +1,6 @@
 # 📤 M5Burner 发布资料 ① — 主控 (M5StickC Plus2)
 
-> 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
+> 版本 v3.2.1 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
 
 ---
 
@@ -8,18 +8,17 @@
 
 | 表单字段 | 填写内容 |
 | --- | --- |
-| **固件名称** | `RoverC Master v3.1.0` |
+| **固件名称** | `RoverC Master v3.2.1` |
 | **固件类型** | `工具` |
 | **适配设备** | `StickC-Plus2` |
 | **固件描述** | 见下方「固件描述」 |
-| **版本号** | `3.1.0` |
+| **版本号** | `3.2.1` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_master.png` (800×600) |
-| **固件文件** | `release/RoverC_Master_v3.1.0_M5Burner.bin` (1,058,944 B) |
+| **固件文件** | `release/RoverC_Master_merged.bin` |
 
 > **适配设备** 在下拉里搜 `StickC-Plus2`（页面显示为 "StickC-Plus2"，共 227 个固件）。
-> 如果搜不到，选 `StickC` 里的 `StickC-Plus2` 条目。
 
 ---
 
@@ -29,6 +28,7 @@
 RoverC 麦轮小车 **主控固件** — 插在 M5Stack RoverC 底座上的 M5StickC Plus2。
 
 通过 ESP-NOW 2.4G 直连接收遥控端指令（50Hz），驱动 4×N20 麦轮底盘。
+支持两支可互换的遥控端：M5Stack Cardputer ADV（键盘+体感）与 M5Stack StickS3（体感+双键）。
 
 **功能**
 
@@ -55,12 +55,12 @@ RoverC 麦轮小车 **主控固件** — 插在 M5Stack RoverC 底座上的 M5St
 **配对**
 
 上电后主控与遥控端各自扫描 1~13 信道，握手成功即锁定并写入 NVS，下次开机秒连。
-主控侧也可长按 A 键强制重扫。
+主控侧也可长按 A 键强制重扫。同一辆车上若同时开两支遥控端，谁先握手谁连上，另一支自动转入扫描等下一轮。
 
 **烧录说明**
 
-- 完整 flash 镜像，烧录地址 `0x0`
-- **必须与 Cardputer ADV 遥控端固件烧同一版本**（协议头 `ver=3`），版本不一致的帧会被直接丢弃
+- 完整 flash 镜像（bootloader + 分区表 + boot_app0 + app），烧录地址 `0x0`
+- **必须与遥控端固件烧同一版本**（协议头 `ver=3`），版本不一致的帧会被直接丢弃
 - 刷写会清空已记忆的信道，首次开机需重新配对
 ```
 
@@ -69,7 +69,19 @@ RoverC 麦轮小车 **主控固件** — 插在 M5Stack RoverC 底座上的 M5St
 ## 版本说明
 
 ```markdown
-## v3.1.0 — 稳定性
+## v3.2.1
+
+- 🤖 三端固件版本号统一为 v3.2.1（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
+- 📦 主控整包补齐 `boot_app0`（OTA 数据分区），M5Burner 烧录后 OTA 分区不再为空
+- 📄 文档与发布流程同步更新
+
+## v3.2 — StickS3 遥控端
+
+- 📱 新增 M5Stack StickS3 (K150) 遥控端，与 Cardputer ADV 同协议、可互换
+- 🔧 主控固件零改动，两支遥控端共用同一套协议与配对逻辑
+- 🔍 附带 StickS3 特性盘点（麦克风 / PSRAM / IR / Hat2-Bus / PM1 低功耗）与取舍说明
+
+## v3.1 — 稳定性
 
 - 🎲 扫描驻留加随机抖动（`420 + rand(0..160)` ms）、起始信道随机，修复两端同周期导致的相位锁死
 - 📡 扫描期改为每 150ms 持续发帧，不再只在换台瞬间广播
@@ -78,7 +90,7 @@ RoverC 麦轮小车 **主控固件** — 插在 M5Stack RoverC 底座上的 M5St
 - 📊 串口心跳新增 `gch`（射频真实信道），用于确认 `esp_wifi_set_channel` 是否生效
 - 🔍 新增 `[KEY]` 按键事件日志
 
-## v3.0.0 — ESP-NOW + 信道配对
+## v3.0 — ESP-NOW + 信道配对
 
 - 📡 链路由经典蓝牙 SPP 改为 ESP-NOW，遥控端由 PC exe 改为 M5Stack Cardputer ADV
 - 🧬 协议升级到 v3：按 `type` 区分 CMD / TELE / BEACON / HELLO，全部广播，无需预知对方 MAC
@@ -86,7 +98,7 @@ RoverC 麦轮小车 **主控固件** — 插在 M5Stack RoverC 底座上的 M5St
 - 🔘 长按 A 键 1.2s 强制重配；短按切限速（加锁存，避免长按误触发）
 - 🐛 修复 `keysState()` 未刷新导致单次动作键失效、摇一摇误当开关、校准期沿用上帧输出、配色值写错
 
-## v1.0.0 — 蓝牙方案（已废弃）
+## v1.0 — 蓝牙方案（已废弃）
 
 - 📱 StickC Plus2 主控 + PC 端 tkinter 遥控台，经典蓝牙 SPP
 - 📦 仅保留在 git 历史中作参考；ESP-NOW 在延迟与稳定性上全面更优

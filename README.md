@@ -2,9 +2,9 @@
 
 > 🛹 **无线遥控麦轮小车** · 无路由器 · 无蓝牙配对 · 无需电脑 · 上电即连
 
-用一块 **M5Stack Cardputer ADV** 当遥控器，无线驱动插在 **M5StickC Plus2** 上的 **RoverC 麦轮小车**。
+用一块 **M5Stack Cardputer ADV** 或 **M5Stack StickS3** 当遥控器，无线驱动插在 **M5StickC Plus2** 上的 **RoverC 麦轮小车**。
 
-链路走 ESP-NOW 直连，不需要路由器、不需要蓝牙配对、不需要电脑；两端上电自动扫信道握手，锁频后写进 NVS，断链自动重扫。遥控端带 240×135 仪表盘、56 键键盘和 BMI270 陀螺仪体感控制。
+链路走 ESP-NOW 直连，不需要路由器、不需要蓝牙配对、不需要电脑；两端上电自动扫信道握手，锁频后写进 NVS，断链自动重扫。遥控端带仪表盘、按键和 BMI270 陀螺仪体感控制。两支遥控端共用同一套协议与配对逻辑，主控固件完全不用改。
 
 ![Build](https://github.com/sipjjeo/RoverC-ESPNow-Remote/actions/workflows/build.yml/badge.svg)
 
@@ -20,6 +20,7 @@
 - 🛑 **安全兜底**：500ms 收不到指令主控自动停车；急停锁、限速档、遥控端摇晃手势急停
 - 🎮 **双模操控**：键盘（WASD/QE）与陀螺仪体感（倾角→平移、角速度→旋转）随时切换
 - 🔍 **实机可观测**：两端都有 ASCII 串口心跳，`ch/link/rx/i2c/bat` 一眼看清链路状态
+- 📱 **两支遥控端可互换**：Cardputer ADV（键盘+体感）或 StickS3（体感+双键），同一主控都能配
 
 ## 🔧 硬件
 
@@ -27,7 +28,19 @@
 | --- | --- | --- |
 | 主控 | M5StickC Plus2 (K016-P2) | ESP32-PICO-V3-02 / 8MB Flash / 200mAh |
 | 底盘 | M5Stack RoverC (K036) | 4×N20 麦轮 / I2C 0x38 / SCL=G26 SDA=G0 |
-| 遥控 | M5Stack Cardputer ADV | ESP32-S3FN8 / 8MB Flash / 240×135 / TCA8418 键盘 / BMI270 |
+| 遥控 A | M5Stack Cardputer ADV | ESP32-S3FN8 / 240×135 / TCA8418 键盘 / BMI270 |
+| 遥控 B | M5Stack StickS3 (K150) | ESP32-S3-PICO-1-N8R8 / 135×240 / BMI270 / IR / 250mAh |
+
+### 📱 两支遥控端怎么选
+
+| | Cardputer ADV | StickS3 |
+| --- | --- | --- |
+| 操作方式 | 键盘（WASD/QE）+ 体感 | 纯体感 + 两个按键 |
+| 体积 | 大，需双手 | 48×24×15mm，单手，磁吸背板 |
+| 屏幕 | 240×135 横屏 | 135×240 竖屏 |
+| 适合 | 桌面调试、精细走位 | 随手拿起来就跑 |
+
+两者协议一致、可以互换；同一辆车上谁先握手谁连上，另一个会自动转入扫描等下一轮。详见 [docs/sticks3.md](docs/sticks3.md)。
 
 ## 🏗️ 系统结构
 
@@ -54,10 +67,15 @@
 cd firmware
 pio run                 # 编译
 pio run -t upload       # 烧录（自动找串口）
-pio run -t merge        # 额外产出 M5Burner 可用的单文件 bin
+pio run                 # 顺带产出 RoverC_Master_merged.bin（M5Burner 单文件）
 
-# 遥控端
+# 遥控端 A：Cardputer ADV
 cd ../remote-cardputer
+pio run
+pio run -t upload
+
+# 遥控端 B：StickS3
+cd ../remote-sticks3
 pio run
 pio run -t upload
 ```
@@ -65,6 +83,21 @@ pio run -t upload
 依赖库由 `lib_deps` 自动拉取（`M5Unified`、`M5Cardputer`），`M5_RoverC` 已随仓库附带在 `firmware/lib/` 下，无需联网找库。
 
 烧完之后两端各自上电即可，不用按任何键：主控先试听上次的信道，遥控端同时扫描，通常 1~3 秒内锁频，蜂鸣两短声表示配对成功。
+
+### 📦 编译产物在哪
+
+每个工程各自产出在 `.pio/build/<env>/` 下，源码改动后重新 `pio run` 就会刷新：
+
+| 目标 | 源码 | 整包产物（烧 `0x0`） |
+| --- | --- | --- |
+| 主控 StickC Plus2 | `firmware/src/main.cpp` | `firmware/RoverC_Master_merged.bin` |
+| 遥控 A Cardputer ADV | `remote-cardputer/src/main.cpp` | `remote-cardputer/RoverC_Remote_CardputerADV_merged.bin` |
+| 遥控 B StickS3 | `remote-sticks3/src/main.cpp` | `remote-sticks3/RoverC_Remote_StickS3_merged.bin` |
+
+三个整包都是 `pio run` 后由各工程的 `merge_bin.py` 自动合并出的（bootloader + partitions + boot_app0 + app），
+M5Burner 或 `esptool` 直接烧到 `0x0`。中间产物在 `.pio/build/<env>/` 下。
+
+`.pio/` 和 `*.bin` 都在 `.gitignore` 里，仓库只放源码——固件要么本地编，要么从 Release 下。
 
 ## 🔗 配对原理
 
@@ -99,13 +132,27 @@ pio run -t upload
 
 主控：`BtnA` 短按切限速、长按 1.2s 重配；`BtnB` 急停。
 
+**StickS3 端**（没有键盘，操作压到两个键）：
+
+| 操作 | 功能 |
+| --- | --- |
+| KEY1 短按 | 急停锁切换 |
+| KEY1 长按 1.2s | 强制重新配对 |
+| KEY2 短按 | 限速档位循环 |
+| KEY2 长按 0.8s | 体感归零校准（平放） |
+| 摇晃设备 | 手势急停 |
+
 ## 🖥️ 界面
 
-| Dashboard | 配对中 |
+| Cardputer — Dashboard | Cardputer — 配对中 |
 | --- | --- |
 | ![dashboard](docs/dashboard_preview.png) | ![pairing](docs/pairing_preview.png) |
 
-预览图由 `tools/render_dashboard.py` 按固件里的坐标渲染，改 UI 后可重新生成。
+| StickS3 — Dashboard |
+| --- |
+| ![sticks3](docs/sticks3_dashboard.png) |
+
+预览图由 `tools/render_dashboard.py`（Cardputer）和 `tools/render_sticks3.py`（StickS3）按固件里的坐标渲染，改 UI 后可重新生成。
 
 ## 🩺 串口调试
 
@@ -115,8 +162,11 @@ pio run -t upload
 # 主控
 S,ch=6,gch=6,link=1,i2c=1,bat=99,mv=4098,x=0,y=0,z=0,lim=70,estop=0,rx=49,hz=42000,err=0,pair=1,saved=6
 
-# 遥控端
+# 遥控端 Cardputer ADV
 S,ch=6,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=50,pair=1,peer=1
+
+# 遥控端 StickS3（多 bat / chg 两个字段）
+S,ch=2,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=40,pair=1,peer=1,bat=77,chg=1
 ```
 
 读串口有一个坑：打开后必须 `dtr=False, rts=False` 并等 ≥1.2s 再读，翻转 DTR/RTS 会把芯片留在 ROM 下载模式。
@@ -130,11 +180,14 @@ S,ch=6,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=50,pair=1,
 - **`keysState()` 只返回缓冲区**，单次动作键必须 `isKeyPressed()` 做边沿检测
 - **ESP-NOW 默认开 modem sleep**，两端都要 `esp_wifi_set_ps(WIFI_PS_NONE)`
 - **broadcast peer 的 `channel` 必须填 0**，否则切信道后发不出去
+- **ESP32-S3 的 USB-JTAG 上 `esptool` 复位不生效**：刷完 StickS3 串口一行都没有，读出来是 `boot:0x0 (DOWNLOAD(USB/UART0))` + `waiting for download`——芯片压根没离开下载模式。`--after hard_reset`、四种 DTR/RTS 组合、`--after soft_reset`（S3 不支持）全试过都回不来，**只有真正断电重启**才行。之后会看到 `boot:0x8 (SPI_FAST_FLASH_BOOT)`，一切正常
 
 ## 📊 项目状态
 
-- 信道配对、体感、键盘、dashboard：已在实机跑通
+- 信道配对、体感、键盘、dashboard：Cardputer 端已在实机跑通
+- StickS3 端：**已实机跑通**（`board=26`、`135x240`、`BMI270 OK`、ch=2 配对、单播 peer、KEY1 急停均验证），详见 [docs/verification.md](docs/verification.md)
 - 主控 I2C 0x38 在线、电池读数正常
+- 已知：StickS3 端 `tx≈38~40Hz`，未达到 50Hz 目标；StickS3 的 KEY2 尚未在日志中复现
 - **四轮实际行走尚未做地面验证**（链路层已通，电机动作待测）
 - 已知：TCA8418 偶发单键幽灵事件（同一坐标重复上报），后续考虑加两帧稳定去抖
 
@@ -147,13 +200,22 @@ S,ch=6,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=50,pair=1,
 │   ├── lib/M5_RoverC/        官方库（MIT，vendored）
 │   ├── merge_bin.py          合并单文件固件
 │   └── platformio.ini
-├── remote-cardputer/         遥控端（Cardputer ADV）
+├── remote-cardputer/         遥控端 A（Cardputer ADV，键盘 + 体感）
 │   ├── src/main.cpp
-│   ├── merge_bin.py          合并单文件固件
+│   ├── merge_bin.py          合并单文件整包
 │   └── platformio.ini
-├── shared/rc_proto.h         两端共用协议定义（必须同版本）
-├── docs/                     界面预览、协议说明
-└── tools/render_dashboard.py 预览图渲染脚本
+├── remote-sticks3/           遥控端 B（StickS3，体感 + 双键）
+│   ├── src/main.cpp
+│   ├── merge_bin.py          合并单文件整包
+│   └── platformio.ini
+├── shared/rc_proto.h         三端共用协议定义（必须同版本）
+├── docs/
+│   ├── protocol.md           帧布局 / 校验 / 配对时序
+│   ├── sticks3.md            StickS3 特性盘点、操作映射、烧录避坑
+│   ├── verification.md       实机验证记录（日期 / 环境 / 证据）
+│   └── github-upload.md      上传 GitHub 的步骤与 Release 文案
+├── .github/workflows/        build.yml（PR 编译）、release.yml（打 tag 出固件）
+└── tools/                    预览图渲染脚本
 ```
 
 ## 📜 许可
@@ -162,13 +224,16 @@ S,ch=6,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=50,pair=1,
 
 协议细节见 [docs/protocol.md](docs/protocol.md)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
-## 📦 下载
+## 📥 下载
 
-固件请从 [Releases](https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases) 页面下载 `.bin`，或自行用 PlatformIO 编译。
+固件请从 [Releases](https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases) 页面下载，或自行用 PlatformIO 编译。
 
 | 附件 | 目标设备 | 烧录地址 |
 | --- | --- | --- |
 | `RoverC_Master_merged.bin` | M5StickC Plus2 主控 | `0x0` |
-| `RoverC_Remote_merged.bin` | M5Stack Cardputer ADV 遥控器 | `0x0` |
+| `RoverC_Remote_CardputerADV_merged.bin` | M5Stack Cardputer ADV 遥控端 | `0x0` |
+| `RoverC_Remote_StickS3_merged.bin` | M5Stack StickS3 遥控端 | `0x0` |
 
-两个 bin 都是 bootloader + partitions + app 的合并镜像，M5Burner 或 `esptool` 直接烧到 `0x0` 即可。
+三个 bin 都是 bootloader + partitions + boot_app0 + app 的完整整包，M5Burner 或 `esptool` 直接烧到 `0x0` 即可。
+
+> ⚠️ StickS3 刷完必须**断电重启**（电源键关机再开），芯片才会离开下载模式跑起来。详见 [docs/sticks3.md](docs/sticks3.md)。

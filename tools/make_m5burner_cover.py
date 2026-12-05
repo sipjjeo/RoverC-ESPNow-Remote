@@ -113,7 +113,7 @@ def make_master():
     d = ImageDraw.Draw(img)
     header(img, d, "ROVERC MASTER", "M5StickC Plus2  +  RoverC HAT", ACCENT2)
 
-    d.text((24, 90), "主控固件   v3.1.0", font=F_BODY_B, fill=WHITE)
+    d.text((24, 90), "主控固件   v3.2.1", font=F_BODY_B, fill=WHITE)
     d.text((24, 112), "ESP32-PICO-V3-02   /   8MB Flash   /   I2C 0x38 (G0/G26)",
            font=F_BODY, fill=DIM)
 
@@ -157,7 +157,7 @@ def make_remote():
     d = ImageDraw.Draw(img)
     header(img, d, "ROVERC REMOTE", "M5Stack Cardputer ADV", ACCENT)
 
-    d.text((24, 90), "遥控固件   v3.1.0", font=F_BODY_B, fill=WHITE)
+    d.text((24, 90), "遥控固件   v3.2.1", font=F_BODY_B, fill=WHITE)
     d.text((24, 112), "ESP32-S3FN8   /   240x135   /   TCA8418 键盘   /   BMI270 体感",
            font=F_BODY, fill=DIM)
 
@@ -199,6 +199,51 @@ def make_remote():
     print("saved", path, img.size)
 
 
+def make_sticks3():
+    img = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(img)
+    header(img, d, "ROVERC REMOTE", "M5Stack StickS3 (K150)", ACCENT)
+
+    d.text((24, 90), "遥控固件   v3.2.1", font=F_BODY_B, fill=WHITE)
+    d.text((24, 112), "ESP32-S3-PICO-1-N8R8   /   135x240 竖屏   /   BMI270 体感   /   250mAh",
+           font=F_BODY, fill=DIM)
+
+    # StickS3 竖屏界面
+    src = Image.open(os.path.join(DOCS, "sticks3_dashboard.png")).convert("RGB")
+    tw, th = src.size
+    nh = 360
+    nw = int(tw * nh / th)
+    m = src.resize((nw, nh), Image.LANCZOS)
+    ox, oy = 30, 150
+    frame(img, d, (ox, oy, ox + nw - 1, oy + nh - 1), "StickS3 屏幕  135x240")
+    img.paste(m, (ox, oy))
+
+    x = ox + nw + 40
+    d.text((x, 152), "操控", font=F_BODY_B, fill=ACCENT)
+    d.text((x, 180), "纯体感 + 两个按键", font=F_BODY, fill=WHITE)
+    d.text((x, 202), "上电自动进体感模式并归零", font=F_BODY, fill=WHITE)
+    d.text((x, 224), "48x24x15mm 磁吸背板，单手", font=F_BODY, fill=WHITE)
+
+    d.text((x, 264), "按键", font=F_BODY_B, fill=ACCENT)
+    d.text((x, 292), "KEY1 短按 = 急停锁", font=F_BODY, fill=WHITE)
+    d.text((x, 314), "KEY1 长按 1.2s = 重新配对", font=F_BODY, fill=WHITE)
+    d.text((x, 336), "KEY2 短按 = 限速档位循环", font=F_BODY, fill=WHITE)
+    d.text((x, 358), "KEY2 长按 0.8s = 体感归零", font=F_BODY, fill=WHITE)
+
+    d.text((x, 398), "链路", font=F_BODY_B, fill=ACCENT)
+    d.text((x, 426), "与 Cardputer ADV 同协议", font=F_BODY, fill=WHITE)
+    d.text((x, 448), "同一辆车两支遥控端可互换", font=F_BODY, fill=WHITE)
+
+    d.rectangle([24, 540, 776, 540], fill=BORDER)
+    d.text((24, 552), "烧录地址 0x0   |   刷完必须断电重启（芯片才会离开下载模式）",
+           font=F_BODY, fill=WARN)
+
+    path = os.path.join(DOCS, "m5burner_cover_sticks3.png")
+    img.save(path)
+    print("saved", path, img.size)
+
+
 if __name__ == "__main__":
     make_master()
     make_remote()
+    make_sticks3()

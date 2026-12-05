@@ -1,6 +1,6 @@
 /*
  * ==================================================================
- *  RoverC Master 固件  v3.0  (ESP-NOW + 信道自动配对)
+ *  RoverC Master 固件  v3.2.1  (ESP-NOW + 信道自动配对)
  *  硬件: M5StickC Plus2 (K016-P2) 直插 RoverC (K036) 底座
  *  链路: ESP-NOW  <->  M5Stack Cardputer ADV 遥控端
  *        同时保留 USB 串口 ASCII 调试通道
@@ -396,7 +396,7 @@ void setup() {
 
     Serial.begin(115200);
     delay(100);
-    Serial.println("\n[RoverC] master v3.0 (ESP-NOW + channel pairing)");
+    Serial.println("\n[RoverC] master v3.2.1 (ESP-NOW + channel pairing)");
 
     prefs.begin("roverc", false);
     savedCh = prefs.getUChar("ch", 0);
