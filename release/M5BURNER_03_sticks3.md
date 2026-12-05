@@ -16,7 +16,8 @@
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_sticks3.png` (800×600) |
-| **固件文件** | `release/RoverC_Remote_StickS3_merged.bin` |
+| **固件文件** | `release/RoverC_Remote_StickS3_merged.bin` (1,019,552 B) |
+| **校验 SHA256** | `16c4b0194b04f991ef0f6f8a36a72d134799e7294a2da54b0cef6ab5f931c854` |
 
 > **适配设备** 在下拉里搜 `StickS3`（页面显示为 "StickS3"，共 210 个固件）。
 > ⚠️ 不要选 `StickC-Plus2`（那是主控）、`StickS3 Lite` 或 `StickC` 系列。
@@ -58,6 +59,7 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack StickS3 (K150) 迷你遥控�
 **烧录说明**
 
 - 完整 flash 镜像（bootloader + 分区表 + boot_app0 + app），烧录地址 `0x0`
+- 整包结构：bootloader @ `0x0` · 分区表 @ `0x8000` · boot_app0 @ `0xe000` · app @ `0x10000`
 - **必须与 StickC Plus2 主控固件烧同一版本**（协议头 `ver=3`）
 - ⚠️ **刷完必须断电重启**：StickS3 走 ESP32-S3 内置 USB-Serial-JTAG，`esptool` 的复位信号不生效，
   芯片会一直停在 `boot:0x0 (DOWNLOAD)` 不跑应用。用电源键关机再开机，直到串口出现
@@ -108,3 +110,24 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack StickS3 (K150) 迷你遥控�
 | 电池与充电 | ✅ | `bat=71~100`、`chg` 随插拔在 0/1 之间跳变 |
 | 发包速率 | ⚠️ | `tx=38~40Hz`，协议目标 50Hz |
 | KEY2 | ⚠️ | 全程无 `[KEY] limit=` / `calibrate` 事件，待复测 |
+
+---
+
+## 📦 固件信息
+
+| 项 | 值 |
+| --- | --- |
+| 文件名 | `RoverC_Remote_StickS3_merged.bin` |
+| 大小 | 1,019,552 B |
+| SHA256 | `16c4b0194b04f991ef0f6f8a36a72d134799e7294a2da54b0cef6ab5f931c854` |
+| 芯片 | ESP32-S3-PICO-1-N8R8 |
+| 烧录地址 | `0x0`（完整整包） |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.2.1/RoverC_Remote_StickS3_merged.bin |
+
+M5Burner 上传时直接选这个 `.bin` 即可，不用改任何偏移。
+
+⚠️ **本固件与 M5Burner 上的其他项目有个重要区别**：这个 `.bin` 是**完整整包**（含 bootloader），
+不是 app-only。M5Burner 会把它烧到 `0x0`，所以 bootloader 不会被覆盖掉 —— 这是正确的。
+
+如果误烧了 app-only 的 `firmware.bin`（没有 bootloader），芯片会停在 `boot:0x0 (DOWNLOAD)` 不跑应用，
+而且 USB-Serial-JTAG 上 `esptool` 复位不生效，**只能断电重启**才能救回来。

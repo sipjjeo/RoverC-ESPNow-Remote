@@ -16,7 +16,8 @@
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_master.png` (800×600) |
-| **固件文件** | `release/RoverC_Master_merged.bin` |
+| **固件文件** | `release/RoverC_Master_merged.bin` (1,058,864 B) |
+| **校验 SHA256** | `370db85624258fd8cc0e9a206117c05363d0471c1a91be7d110c6172471c0eb7` |
 
 > **适配设备** 在下拉里搜 `StickC-Plus2`（页面显示为 "StickC-Plus2"，共 227 个固件）。
 
@@ -103,3 +104,18 @@ RoverC 麦轮小车 **主控固件** — 插在 M5Stack RoverC 底座上的 M5St
 - 📱 StickC Plus2 主控 + PC 端 tkinter 遥控台，经典蓝牙 SPP
 - 📦 仅保留在 git 历史中作参考；ESP-NOW 在延迟与稳定性上全面更优
 ```
+
+---
+
+## 📦 固件信息
+
+| 项 | 值 |
+| --- | --- |
+| 文件名 | `RoverC_Master_merged.bin` |
+| 大小 | 1,058,864 B |
+| SHA256 | `370db85624258fd8cc0e9a206117c05363d0471c1a91be7d110c6172471c0eb7` |
+| 芯片 | ESP32-PICO-V3-02 (M5StickC Plus2) |
+| 烧录地址 | `0x0`（完整整包） |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.2.1/RoverC_Master_merged.bin |
+
+整包结构：bootloader @ `0x1000` · 分区表 @ `0x8000` · boot_app0 @ `0xe000` · app @ `0x10000`。

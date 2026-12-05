@@ -16,7 +16,8 @@
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_remote.png` (800×600) |
-| **固件文件** | `release/RoverC_Remote_CardputerADV_merged.bin` |
+| **固件文件** | `release/RoverC_Remote_CardputerADV_merged.bin` (1,026,352 B) |
+| **校验 SHA256** | `b43f35c563126c60515508bc0389059eb17cb2c54cda51f30acd6538ef120334` |
 
 > **适配设备** 在下拉里搜 `Cardputer ADV`（页面显示为 "Cardputer ADV"，共 326 个固件）。
 > ⚠️ 注意别选成 `Cardputer`（标准版，无 BMI270 体感），本固件需要 ADV 版。
@@ -105,3 +106,18 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack Cardputer ADV 手持遥控�
 - ⌨️ 固定信道 6，键盘 + 体感双模式，串口心跳
 - 🔄 修正屏幕方向：`rotation 0` 才是 240×135 横屏
 ```
+
+---
+
+## 📦 固件信息
+
+| 项 | 值 |
+| --- | --- |
+| 文件名 | `RoverC_Remote_CardputerADV_merged.bin` |
+| 大小 | 1,026,352 B |
+| SHA256 | `b43f35c563126c60515508bc0389059eb17cb2c54cda51f30acd6538ef120334` |
+| 芯片 | ESP32-S3FN8 (M5Stack Cardputer ADV) |
+| 烧录地址 | `0x0`（完整整包） |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.2.1/RoverC_Remote_CardputerADV_merged.bin |
+
+整包结构：bootloader @ `0x0` · 分区表 @ `0x8000` · boot_app0 @ `0xe000` · app @ `0x10000`。
