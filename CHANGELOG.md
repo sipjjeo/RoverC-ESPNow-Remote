@@ -1,5 +1,16 @@
 # 📋 Changelog
 
+## 🔧 v3.3.1 — 修复 ESP32-S3 遥控端 QIO 启动卡死（2026-12-19）
+
+**实机 debug 发现**：部分 Cardputer ADV 板（XMC flash，如 MAC `b8:1f:3f:6f:34:70`）
+刷 v3.3.0 的 QIO 整包后，ROM 停在 `ets_loader.c 78` 每 1.2 秒 `TG0WDT_SYS_RST` 反复复位，应用完全起不来。
+
+- 🔍 排查：v3.2.1 对照 / 擦除 NVS / 四种 DTR/RTS / **裸固件（不引任何库）** 均同样复位 → 排除固件代码
+- 🎯 根因：**QIO 模式与这块 XMC flash 不兼容**；改 DIO 后 `0` 次复位、心跳正常
+- ✅ 修复：两个 ESP32-S3 遥控端（`remote-cardputer`、`remote-sticks3`）的 `platformio.ini` 与 `merge_bin.py`
+  全部由 `qio` 改为 `dio`（主控本来就是 dio，不受影响）
+- ℹ️ DIO 是兼容模式，速度略慢但所有 flash 都能跑；对这个 50Hz 遥控链路无感知影响
+
 ## 🦾 v3.3.0 — RoverC Pro 舵机夹爪（2026-12-19）
 
 给 **RoverC Pro (K036-B)** 增加伺服马达抓取机构控制。主控固件零外部依赖 ——
