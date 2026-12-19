@@ -220,6 +220,10 @@ S,ch=2,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=40,pair=1,
 - **夹爪角度模式是 0–90°**（不是 0–45°）：早期把脉宽模式的 500–1000µs 误当角度，限到 42° 导致合不上；官方 `Servo_angle(1,90)` 就是夹紧
 - **夹爪 I2C 写不能放 ESP-NOW 回调**：回调跑在高优先级 WiFi 任务里，必须放主循环
 - **IMU 敲击检测感知不到物体离开**：只做 toggle（敲一下夹紧、再敲一下张开），真正"物体移开自动松开"要外接传感器
+- **flash 模式不对 = 每 1.2 秒看门狗复位**：刷完 ROM 停在 `ets_loader.c 78`、`mode:QIO`、
+  `rst:0x7 (TG0WDT_SYS_RST)` 循环 —— ROM 按 bootloader 头声明的模式读 flash，读不通就一直复位。
+  这是**烧录参数问题不是固件问题**：`--flash_mode` 要跟 flash 厂商匹配（GD 厂商用 `dout`，
+  XMC 用 `dio`）。用 `flash_id` 看 Manufacturer 确认。详见上面「烧录」章节
 - **ESP32-S3 的 USB-JTAG 上 `esptool` 复位不生效**：刷完 StickS3 串口一行都没有，读出来是 `boot:0x0 (DOWNLOAD(USB/UART0))` + `waiting for download`——芯片压根没离开下载模式。`--after hard_reset`、四种 DTR/RTS 组合、`--after soft_reset`（S3 不支持）全试过都回不来，**只有真正断电重启**才行。之后会看到 `boot:0x8 (SPI_FAST_FLASH_BOOT)`，一切正常
 
 ## 📊 项目状态
@@ -271,9 +275,30 @@ S,ch=2,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=40,pair=1,
 | 附件 | 目标设备 | 烧录地址 |
 | --- | --- | --- |
 | `RoverC_Master_merged.bin` | M5StickC Plus2 主控 | `0x0` |
-| `RoverC_Remote_CardputerADV_merged.bin` | M5Stack Cardputer ADV 遥控端 | `0x0` |
+| `RoverC_Remote_CardputerADV_merged.bin` | M5Stack Cardputer **ADV** 遥控端 | `0x0` |
+| `RoverC_Remote_CardputerV11_merged.bin` | M5Stack Cardputer **v1.1** 遥控端（无体感） | `0x0` |
 | `RoverC_Remote_StickS3_merged.bin` | M5Stack StickS3 遥控端 | `0x0` |
 
-三个 bin 都是 bootloader + partitions + boot_app0 + app 的完整整包，M5Burner 或 `esptool` 直接烧到 `0x0` 即可。
+四个 bin 都是 bootloader + partitions + boot_app0 + app 的完整整包，M5Burner 或 `esptool` 直接烧到 `0x0` 即可。
 
 > ⚠️ StickS3 刷完必须**断电重启**（电源键关机再开），芯片才会离开下载模式跑起来。详见 [docs/sticks3.md](docs/sticks3.md)。
+
+### 🔌 esptool 烧录时一定要带对 `--flash_mode`
+
+不同批次的 flash 芯片（XMC / GD）支持的读写模式不一样，**模式不对会一直看门狗复位**：
+
+```bash
+# ESP32 主控 (StickC Plus2)
+esptool.py --chip esp32   --port COM9 write_flash --flash_mode dio  --flash_freq 80m --flash_size 8MB 0x0 RoverC_Master_merged.bin
+
+# ESP32-S3 遥控端 — 多数板子 DIO 即可
+esptool.py --chip esp32s3 --port COM8 write_flash --flash_mode dio  --flash_freq 80m --flash_size 8MB 0x0 RoverC_Remote_CardputerADV_merged.bin
+
+# 但 GD 厂商 flash 的板子(如 Cardputer v1.1, MAC b0:81:84:...) 必须用 DOUT
+esptool.py --chip esp32s3 --port COM3 write_flash --flash_mode dout --flash_freq 80m --flash_size 8MB 0x0 RoverC_Remote_CardputerV11_merged.bin
+```
+
+> 🚨 **症状对照**：刷完每 1.2 秒一次 `rst:0x7 (TG0WDT_SYS_RST)`、ROM 停在 `ets_loader.c 78`、
+> `mode:QIO` —— 就是 flash 模式不对。换 `--flash_mode dout` 或 `dio` 即可，**不用怀疑固件**。
+> 用 `esptool.py --chip esp32s3 --port <COM> flash_id` 看 flash 厂商（`Manufacturer: c8` = GD，
+> `20` = XMC）来判断。

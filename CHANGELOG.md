@@ -1,5 +1,28 @@
 # 📋 Changelog
 
+## 📱 v3.3.3 — 新增 Cardputer v1.1 专用固件（2026-12-19）
+
+**📱 新增 v1.1 遥控端固件**
+
+- Cardputer v1.1（初代）硬件与 ADV 差异：键盘 `74HC138` GPIO 矩阵（ADV 是 `TCA8418` I²C）、
+  **无 BMI270 IMU**；SoC / Flash / 屏幕（ESP32-S3FN8 / 8MB / 240×135）相同
+- 实现方式：同一份源码加 `env:cardputer-v11`（`extends` adv + `-DROVERC_NO_IMU`），
+  关掉体感逻辑，T 键在无 IMU 时给低音提示，dashboard 恒键盘模式
+- M5Unified 按板型自动选键盘驱动 → **WASD/QE/Z 夹爪两版完全通用**
+- `merge_bin.py` 按 `env["PIOENV"]` 区分产物名（注意：`os.environ` 在 post script 里不可靠）
+- Release 新增附件 `RoverC_Remote_CardputerV11_merged.bin`（1,028,912 B）
+
+**🔌 重要发现：flash 模式必须跟 flash 厂商匹配**
+
+- Cardputer v1.1（MAC `b0:81:84:96:e6:34`）用 **GD 厂商 flash**，刷 QIO 会让 ROM 卡在
+  `ets_loader.c 78` → 每 1.2 秒 `TG0WDT_SYS_RST` 复位，应用完全起不来
+- 实测该板必须用 **`--flash_mode dout`**；QIO / DIO / QOUT 全部失败
+- 同一固件换 `--flash_mode dout` 后立刻正常：12 秒 0 复位、心跳稳定、自动与主控配对成功
+- 症状对照：`rst:0x7 (TG0WDT_SYS_RST)` + `mode:QIO` + 卡 `ets_loader.c 78`
+  = flash 模式不对，**不是固件问题**
+- 用 `esptool.py --chip esp32s3 --port <COM> flash_id` 看 Manufacturer 确认：
+  `c8` = GD（用 `dout`）、`20` = XMC（用 `dio`）
+
 ## 🦾 v3.3.2 — 修正夹爪角度 + 渐进闭合 + 敲击自动抓取（2026-12-19）
 
 **🐛 合不上 —— 根因是角度限幅错误（重要纠正）**：
