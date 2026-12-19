@@ -473,12 +473,20 @@ static void updateKeys() {
                     chDwellMs = 0;
                     break;
                 case 't':
+#ifdef ROVERC_NO_IMU
+                    // v1.1 无 BMI270: T 键保留但不切体感, 给个低音提示
+                    mode = MODE_KEY;
+                    M5.Speaker.tone(900, 80);
+#else
                     mode = (mode == MODE_KEY) ? MODE_TILT : MODE_KEY;
                     outX = outY = outZ = 0;
                     M5.Speaker.tone(mode == MODE_TILT ? 2600 : 1800, 70);
+#endif
                     break;
                 case 'c':
+#ifndef ROVERC_NO_IMU
                     if (mode == MODE_TILT) startCalibration();
+#endif
                     break;
                 case 'x':
                     estop = !estop;
@@ -727,9 +735,13 @@ static void drawDashboard() {
 // ================= setup / loop =================
 void setup() {
     auto cfg = M5.config();
-    cfg.internal_imu = true;
+#ifndef ROVERC_NO_IMU
+    cfg.internal_imu = true;            // ADV: BMI270 体感
+#else
+    cfg.internal_imu = false;           // v1.1: 无 IMU
+#endif
     cfg.internal_mic = false;
-    M5Cardputer.begin(cfg, true);       // true = 启用键盘
+    M5Cardputer.begin(cfg, true);       // true = 启用键盘 (M5Unified 自动适配 TCA8418/74HC138)
 
     M5.Display.setRotation(dispRot);
     M5.Display.setBrightness(90);
@@ -743,11 +755,16 @@ void setup() {
 
     Serial.begin(115200);
     delay(100);
-    Serial.println("\n[remote] RoverC Remote v3.3.0 (Cardputer ADV, ch pairing + gripper)");
-
+#ifdef ROVERC_NO_IMU
+    Serial.println("\n[remote] RoverC Remote v3.3.2 (Cardputer v1.1, keyboard + gripper)");
+    imuOk = false;
+    Serial.println("[remote] IMU=N/A (v1.1 has no BMI270, tilt disabled)");
+#else
+    Serial.println("\n[remote] RoverC Remote v3.3.2 (Cardputer ADV, ch pairing + gripper)");
     imuOk = M5.Imu.isEnabled();
     Serial.printf("[remote] IMU=%s\n", imuOk ? "BMI270 OK" : "NOT FOUND");
     if (imuOk) startCalibration();      // 开机自动归零, 需平放
+#endif
 
     prefs.begin("roverc_remote", false);
     savedCh = prefs.getUChar("ch", 0);

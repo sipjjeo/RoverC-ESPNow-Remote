@@ -32,7 +32,10 @@ jobs:
         run: pio run -d firmware
 
       - name: Build remote (Cardputer ADV)
-        run: pio run -d remote-cardputer
+        run: pio run -d remote-cardputer -e cardputer-adv
+
+      - name: Build remote (Cardputer v1.1, no IMU)
+        run: pio run -d remote-cardputer -e cardputer-v11
 
       - name: Build remote (StickS3)
         run: pio run -d remote-sticks3

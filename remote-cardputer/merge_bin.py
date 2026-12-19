@@ -11,7 +11,11 @@ Import("env")
 
 CHIP = "esp32s3"
 BOOT_OFFSET = "0x0"          # ESP32-S3 的 bootloader 在 0x0
-OUT_NAME = "RoverC_Remote_CardputerADV_merged.bin"
+import os as _os
+# PlatformIO 编译时 PIOENV = 当前环境名。v1.1 用独立产物名, 避免覆盖 ADV 版。
+_ENV = _os.environ.get("PIOENV", "")
+OUT_NAME = ("RoverC_Remote_CardputerV11_merged.bin" if _ENV == "cardputer-v11"
+            else "RoverC_Remote_CardputerADV_merged.bin")
 FLASH_MODE = "dio"   # XMC flash 在部分板上 QIO 会导致 ROM 加载卡死 -> 用 DIO 兼容模式
 FLASH_FREQ = "80m"
 FLASH_SIZE = "8MB"
