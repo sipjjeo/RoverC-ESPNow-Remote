@@ -11,11 +11,7 @@ Import("env")
 
 CHIP = "esp32s3"
 BOOT_OFFSET = "0x0"          # ESP32-S3 的 bootloader 在 0x0
-import os as _os
-# PlatformIO 编译时 PIOENV = 当前环境名。v1.1 用独立产物名, 避免覆盖 ADV 版。
-_ENV = _os.environ.get("PIOENV", "")
-OUT_NAME = ("RoverC_Remote_CardputerV11_merged.bin" if _ENV == "cardputer-v11"
-            else "RoverC_Remote_CardputerADV_merged.bin")
+# 产物名在 merge_bin() 里按 env["PIOENV"] 决定 (见函数内), 避免两个 env 互相覆盖
 FLASH_MODE = "dio"   # XMC flash 在部分板上 QIO 会导致 ROM 加载卡死 -> 用 DIO 兼容模式
 FLASH_FREQ = "80m"
 FLASH_SIZE = "8MB"
@@ -26,11 +22,16 @@ def merge_bin(source, target, env):
     prog = env.subst("$PROGNAME")
     project = env.subst("$PROJECT_DIR")
     py = env.subst("$PYTHONEXE")
+    # 用 env["PIOENV"] 判断当前环境 (os.environ 在 post script 里不可靠)
+    pioenv = env.get("PIOENV", "")
+    out_name = ("RoverC_Remote_CardputerV11_merged.bin" if pioenv == "cardputer-v11"
+                else "RoverC_Remote_CardputerADV_merged.bin")
+    print("[merge] PIOENV=%s -> %s" % (pioenv, out_name))
 
     boot = os.path.join(build_dir, "bootloader.bin")
     part = os.path.join(build_dir, "partitions.bin")
     app = os.path.join(build_dir, prog + ".bin")
-    out = os.path.join(project, OUT_NAME)
+    out = os.path.join(project, out_name)
 
     if not all(os.path.exists(p) for p in (boot, part, app)):
         print("[merge] 缺少 bin，跳过")
