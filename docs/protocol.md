@@ -30,12 +30,12 @@ chk = s
 | `limit` | uint8 | 限速 10..100，对应 30/50/70/85/100% |
 | `flags` | uint8 | bit0 急停 / bit1 体感模式 / bit2 校准中 / bit3 配对中 / **bit4 夹爪有效** |
 | `gripper` | uint8 | **夹爪指令**：0=保持 / 1=张开 / 2=夹紧 |
-| `gripDeg` | uint8 | **夹爪目标角** 0..45（可选，用于细调；`0xFF` 表示不指定） |
+| `gripDeg` | uint8 | **夹爪目标角** 0..90（可选，用于细调；`0xFF` 表示不指定） |
 | `seq` | uint16 | 递增序号 |
 
 ## TELE（主控 → 遥控，5Hz）
 
-`x/y/z`（实际下发值）、`limit`、`estop`、`i2cOk`（0x38 在线）、`bat`（%）、`mv`（mV）、`ch`（锁定信道）、`rssi`（本版恒 0）、**`gripDeg`（夹爪实际角度 0..45，0xFF=还没写过舵机）**、**`gripOk`（1=舵机写入成功）**、`seq`。
+`x/y/z`（实际下发值）、`limit`、`estop`、`i2cOk`（0x38 在线）、`bat`（%）、`mv`（mV）、`ch`（锁定信道）、`rssi`（本版恒 0）、**`gripDeg`（夹爪实际角度 0..90，0xFF=还没写过舵机）**、**`gripOk`（1=舵机写入成功）**、`seq`。
 
 ## BEACON（主控 → 广播，4Hz）
 
@@ -70,19 +70,45 @@ chk = s
 
 本项目用 `setServoAngle(0, deg)` → 写 `0x10`。
 
-### ⚠️ 角度硬限幅 0..45°
+### ⚠️ 角度范围 0..90°（v3.3.2 修正）
 
-SG92R 夹爪的开合角是 90°，但**舵机机械行程只有 0-45°**（500-1000 µs）。官方 Arduino 示例里的 `Servo_angle(1, 90)` 是通用示例值，**不适用于本夹爪** —— 顶在 90° 会堵转发热最终烧舵机。
+官方 `Servo_angle()` 的真实实现（RoverC_PRO_Arduino_Alone/RoverC.cpp）：
 
-所以主控和协议层都做硬限幅：
+```cpp
+void Servo_angle(uint8_t Servo_ch, uint8_t degree) {
+    degree = min(90, int(degree));
+    degree = max(0, int(degree));
+    Send_iic((Servo_ch - 1) | 0x10, int(degree));
+}
+```
+
+官方示例 `Servo_angle(1, 90)` = **夹紧**，`Servo_angle(1, 0)` = **张开**。角度模式范围是 **0–90°**。
+（500–1000 µs 是**脉宽模式** `Servo_pulse()` 的参数范围，v3.3.0 调研时把两者混淆，误限幅到 0–45°、
+夹紧只给 42°，导致实机"合不上"—— v3.3.2 已修正。）
+
+协议层仍做硬限幅防篡改，但上限改 90：
 
 ```c
-#define RC_GRIP_MAX_DEG 45
+#define RC_GRIP_MAX_DEG 90
+#define RC_GRIP_OPEN_DEG  0
+#define RC_GRIP_CLOSE_DEG 85   // 官方 90, 留 5° 余量
 static inline uint8_t rc_grip_deg(uint8_t deg) {
     if (deg > RC_GRIP_MAX_DEG) deg = RC_GRIP_MAX_DEG;
     return deg;
 }
 ```
+
+### 渐进式闭合（v3.3.2）
+
+主控不一步到位写目标角，而是每 `RC_GRIP_STEP_MS=20ms` 走 `RC_GRIP_STEP_DEG=1°`，
+0→85° 约 1.7 秒。慢速闭合避免瞬间大电流冲击，也让夹爪有时间贴合物体逐步加力。
+
+### 敲击自动抓取（v3.3.2，可选）
+
+主控 MPU6886 检测"碰一下机身"的加速度尖峰（jerk），超过阈值触发夹爪开合 toggle。
+注意：**IMU 只能感知敲击，感知不到物体是否还在爪子里**，所以是"敲一下夹紧、再敲一下张开"，
+不是真正的"物体移开自动松开"（那需要外接反射/ToF 传感器）。
+串口命令：`TAP,on` / `TAP,off` / `TAP,65`（阈值 0.65g，范围 0.20–2.00g），设置存 NVS。
 
 ### ⚠️ 官方库的 setServoPulse() 有 bug
 
@@ -92,7 +118,7 @@ static inline uint8_t rc_grip_deg(uint8_t deg) {
 
 ### 死区
 
-主控对夹爪角度做 **2° 死区**比较：目标角变化小于 2° 就不下发 I2C，省总线也避免舵机抖。
+主控对夹爪角度做 **1° 死区**比较（渐进每步 1°，死区同步收紧）：目标角已在死区内且无进行中动作就不下发 I2C，省总线也避免舵机抖。
 
 ### 电源保护
 

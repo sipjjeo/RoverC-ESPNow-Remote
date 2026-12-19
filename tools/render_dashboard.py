@@ -65,8 +65,8 @@ def roundrect(x, y, w, h, r, c, outline=None):
 
 def claw_mini(cx, cy, deg, col):
     """夹爪图标: 上下两根钳指, 张口大小随角度变化
-    deg=0(全开) 口最大, deg=45(夹紧) 口最小 —— 开口朝右, 像真的钳子"""
-    gap = 1 + (45 - max(0, min(45, deg))) * 4 // 45     # 1..5
+    deg=0(张开) 口最大, deg=90(夹紧) 口最小 —— 开口朝右, 像真的钳子"""
+    gap = 1 + (90 - max(0, min(90, deg))) * 4 // 90     # 1..5
     # 上钳指
     d.polygon([((cx - 8) * S, (cy - 6) * S),
                ((cx + 2) * S, (cy - gap) * S),
@@ -77,9 +77,9 @@ def claw_mini(cx, cy, deg, col):
                ((cx + 2) * S, (cy + gap) * S),
                ((cx + 2) * S, (cy + gap - 1) * S),
                ((cx - 8) * S, (cy + 5) * S)], fill=rgb565(col))
-    # 夹着的物件
-    if deg <= 30:
-        rect(cx - 4, cy - gap + 2, 5, gap * 2 - 4, C_Y)
+    # 夹着的物件(半开到夹紧之间画一个固定小方块, 不依赖 gap 避免负数)
+    if 40 <= deg <= 82:
+        rect(cx - 4, cy - 2, 5, 5, C_Y)
 
 
 # ---------------- 顶栏 ----------------
@@ -115,8 +115,8 @@ PX, PY, PW, PH = 4, 102, 118, 11
 roundrect(PX, PY, PW, PH, 3, C_BLU, C_DIM)
 text(PX + 3, PY + 2, "GRIP", C_DIM)
 # 演示: 夹紧状态 (42 度)
-GRIP_DEG = 42
-closed = GRIP_DEG >= 42 - 3
+GRIP_DEG = 85
+closed = GRIP_DEG >= 85 - 5
 gc = C_PUR if closed else C_CYN
 claw_mini(PX + 36, PY + 5, GRIP_DEG, gc)
 text(PX + 46, PY + 2, "%2d" % GRIP_DEG, gc)
@@ -124,7 +124,7 @@ text(PX + 58, PY + 2, "d", C_DIM)
 # 竖直开合条
 BX, BW = PX + 70, 6
 d.rectangle([BX * S, (PY + 2) * S, (BX + BW) * S - 1, (PY + 8) * S - 1], outline=rgb565(C_DIM))
-fh = (7 - 2) * GRIP_DEG // 45
+fh = (7 - 2) * GRIP_DEG // 90
 if fh > 0:
     rect(BX + 1, PY + 8 - fh, BW - 2, fh, gc)
 text(PX + 80, PY + 2, "HOLD" if closed else "OPEN", gc)

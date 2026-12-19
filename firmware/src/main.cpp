@@ -13,7 +13,8 @@
  *
  *  舵机夹爪 (仅 RoverC Pro, 标准版无此机构):
  *    舵机接在底座 "舵机接口 1" -> I2C 寄存器 0x10 (角度模式)
- *    SG92R 机械行程只有 0-45 度(500-1000us), 硬限幅在 RC_GRIP_MAX_DEG
+ *    角度模式范围 0-90 度(官方 Servo_angle 限幅), 张开=0 夹紧=90
+ *    渐进式闭合: 每 20ms 走 1 度, 慢速平稳不弹开
  *    协议里只有 setServoAngle() 可用: 官方 setServoPulse() 只写 1 字节
  *    且字节序与协议大端要求相反, 属于官方库的 bug
  * ==================================================================
@@ -68,12 +69,30 @@ int lastSentX = 999, lastSentY = 999, lastSentZ = 999;
 
 // ---- 舵机夹爪 (RoverC Pro 才有, 标准版写寄存器无人应答也无副作用) ----
 // 当前实际角度 / 目标角度, 0xFF 表示从未写过舵机
-uint8_t gripDeg = 0xFF;        // 已经下发到舵机的角度
+uint8_t gripDeg = 0xFF;        // 已经下发到舵机的角度(渐进中的当前值)
 uint8_t gripTarget = RC_GRIP_OPEN_DEG;
 uint8_t gripCmd = RC_GRIP_HOLD; // 最近一次收到的夹爪指令
 bool    gripSupported = false;  // 舵机寄存器写入成功过
-bool    gripPending = false;    // 有待下发的夹爪动作
+bool    gripPending = false;    // 有未完成的渐进动作(当前角 != 目标角)
 uint32_t gripMoveMs = 0;        // 夹爪正在运动的时间窗(用于轮速降额)
+uint32_t gripLastStepMs = 0;    // 上次渐进步进的时刻
+uint8_t gripFinalTarget = RC_GRIP_OPEN_DEG;  // 最终目标(渐进的终点)
+bool    gripAutoMode = false;   // 智能自动抓取模式开关(IMU 敲击触发)
+
+// ---- IMU 敲击检测 (智能抓取触发) ----
+// 原理: 敲一下设备会产生一个短促的加速度尖峰(jerk), 远大于小车平稳运动。
+// 用 |a| 与重力基准的偏差做阈值 + 迟滞 + 冷却, 避免行驶震动误触发。
+#define TAP_SAMPLE_MS   10      // 采样间隔
+#define TAP_THRESH_G    0.65f   // 触发阈值(g): 超过此偏差算一次敲击
+#define TAP_RELEASE_G   0.25f   // 释放阈值(g): 回落到此以下才允许下次触发(迟滞)
+#define TAP_COOLDOWN_MS 700     // 冷却时间: 防止一次敲击抖动被算多次
+bool    tapEnabled = false;     // IMU 可用且用户开启了自动模式
+bool    tapArmed = true;        // 迟滞状态: true=允许触发
+uint32_t tapLastMs = 0;         // 上次采样时刻
+uint32_t tapLastTrigMs = 0;     // 上次触发时刻(冷却用)
+float   tapBaseMag = 1.0f;      // 静止时的 |a| 基准(约 1g)
+float   tapThreshG = TAP_THRESH_G;  // 运行时可调阈值
+uint32_t tapCount = 0;
 
 // ---- 信道配对状态 ----
 enum LinkState { ST_SCAN = 0, ST_LINKED = 1 };
@@ -149,29 +168,80 @@ static void pushMotor() {
 }
 
 // ================= 舵机夹爪 (RoverC Pro) =================
-// 舵机走 I2C 0x38 的 0x10 寄存器(角度模式)。
+// 舵机走 I2C 0x38 的 0x10 寄存器(角度模式), 官方范围 0-90°。
 // 注意: 官方库的 setServoPulse() 有 bug(只写 1 字节 + 小端),
 //       所以这里只用 setServoAngle(), 脉宽模式不要用。
+//
+// 渐进式动作: gripSetTarget 只设终点; pushGripper 每 RC_GRIP_STEP_MS 走
+// RC_GRIP_STEP_DEG 度, 直到到位。慢速闭合有两个好处:
+//   1. 不会瞬间大电流冲击导致 700mAh 电池欠压复位
+//   2. 夹爪有时间贴合物体再逐步加力, 不会"弹开"看起来合不上
 static void gripSetTarget(uint8_t deg) {
-    uint8_t d = rc_grip_deg(deg);          // 硬限幅 0..45
-    if (gripDeg != 0xFF && abs((int)d - (int)gripDeg) < RC_GRIP_DEADBAND) {
-        return;                              // 死区内不动, 省 I2C 也防舵机抖
+    uint8_t d = rc_grip_deg(deg);          // 硬限幅 0..90
+    if (gripDeg != 0xFF && abs((int)d - (int)gripDeg) < RC_GRIP_DEADBAND && !gripPending) {
+        return;                              // 死区内且无进行中动作, 省 I2C 防抖
     }
-    gripTarget = d;
+    gripFinalTarget = d;
     gripPending = true;
+    gripMoveMs = millis();
 }
 
 // 实际写舵机。必须在主循环里调, 不能放 ESP-NOW 回调(高优先级 WiFi 任务)
 static void pushGripper() {
-    if (!gripPending) return;
-    if (!roverOk) return;                    // 底座不在线, 等下次
-    gripPending = false;
-    uint8_t d = rc_grip_deg(gripTarget);
-    rover.setServoAngle(0, d);              // pos=0 -> 寄存器 0x10 (舵机接口1)
-    gripDeg = d;
+    if (!gripPending || !roverOk) return;
+    uint32_t now = millis();
+    if (now - gripLastStepMs < RC_GRIP_STEP_MS) return;  // 渐进节拍
+    gripLastStepMs = now;
+
+    // 从当前角朝最终目标走一步
+    int cur = (gripDeg == 0xFF) ? gripFinalTarget : (int)gripDeg;
+    int tgt = (int)gripFinalTarget;
+    int next = cur;
+    if (cur < tgt)      next = min(tgt, cur + RC_GRIP_STEP_DEG);
+    else if (cur > tgt) next = max(tgt, cur - RC_GRIP_STEP_DEG);
+
+    rover.setServoAngle(0, (uint8_t)next);  // pos=0 -> 寄存器 0x10 (舵机接口1)
+    gripDeg = (uint8_t)next;
     gripSupported = true;
-    gripMoveMs = millis();
-    Serial.printf("[GRIP] servo -> %u deg\n", (unsigned)d);
+    gripMoveMs = now;
+
+    if (next == tgt) {
+        gripPending = false;
+        Serial.printf("[GRIP] servo -> %u deg (done)\n", (unsigned)next);
+    }
+}
+
+// ---- 敲击触发: 敲一下设备 -> 夹爪开合切换 ----
+// 用户场景: 手把物件放到爪子里时顺手敲一下机身 -> 自动夹紧;
+// 再敲一下 -> 张开(IMU 无法感知物体是否离开, 所以用 toggle 而非真"移开自动松开")。
+// 行驶中的电机震动幅度远小于敲击阈值, 配合冷却时间基本不会误触发。
+static void pollTap() {
+    if (!tapEnabled) return;
+    uint32_t now = millis();
+    if (now - tapLastMs < TAP_SAMPLE_MS) return;
+    tapLastMs = now;
+
+    float ax, ay, az;
+    if (!M5.Imu.getAccel(&ax, &ay, &az)) return;
+    float mag = sqrtf(ax * ax + ay * ay + az * az);
+    float dev = fabsf(mag - tapBaseMag);
+
+    if (tapArmed && dev > tapThreshG && (now - tapLastTrigMs) > TAP_COOLDOWN_MS) {
+        tapArmed = false;
+        tapLastTrigMs = now;
+        tapCount++;
+        // toggle: 用实际角度判断(渐进途中再敲也能正确反向), 阈值取行程中点
+        uint8_t actual = (gripDeg == 0xFF) ? RC_GRIP_OPEN_DEG : gripDeg;
+        uint8_t nxt = (actual < (RC_GRIP_MAX_DEG / 2)) ? RC_GRIP_CLOSE_DEG : RC_GRIP_OPEN_DEG;
+        gripCmd = (nxt == RC_GRIP_CLOSE_DEG) ? RC_GRIP_CLOSE : RC_GRIP_OPEN;
+        gripSetTarget(nxt);
+        M5.Speaker.tone(nxt == RC_GRIP_CLOSE_DEG ? 1700 : 2900, 80);
+        Serial.printf("[TAP] #%lu dev=%.2fg -> %s\n",
+                      (unsigned long)tapCount, dev,
+                      nxt == RC_GRIP_CLOSE_DEG ? "CLOSE" : "OPEN");
+    } else if (!tapArmed && dev < TAP_RELEASE_G) {
+        tapArmed = true;   // 加速度回落到基准附近, 允许下次触发
+    }
 }
 
 // ================= ESP-NOW =================
@@ -364,6 +434,26 @@ static void handleLine(char *s) {
             int n = 0;
             if (sscanf(s + 2, "%d", &n) == 1) gripSetTarget((uint8_t)n);
         }
+    } else if (s[0] == 'T' && s[1] == 'A' && s[2] == 'P') {
+        // TAP,on  / TAP,off / TAP,<阈值x100>  例如 TAP,65 = 0.65g
+        if (strncmp(s + 3, ",on", 3) == 0) {
+            tapEnabled = true;
+            tapArmed = true;
+            prefs.putUChar("tap", 1);
+            M5.Speaker.tone(2600, 80);
+            Serial.printf("[TAP] auto mode ON (thresh=%.2fg)\n", tapThreshG);
+        } else if (strncmp(s + 3, ",off", 4) == 0) {
+            tapEnabled = false;
+            prefs.putUChar("tap", 0);
+            Serial.println("[TAP] auto mode OFF");
+        } else {
+            int n = 0;
+            if (sscanf(s + 3, ",%d", &n) == 1 && n >= 20 && n <= 200) {
+                tapThreshG = n / 100.0f;
+                prefs.putUChar("tapt", (uint8_t)n);
+                Serial.printf("[TAP] threshold=%.2fg (saved)\n", tapThreshG);
+            }
+        }
     } else if (s[0] == 'P') {
         startScan();          // 串口 P = 强制重新配对
     } else if (s[0] == 'B') {
@@ -391,13 +481,14 @@ static void sendSerialStatus() {
     uint8_t gch = 0;
     wifi_second_chan_t gsec;
     esp_wifi_get_channel(&gch, &gsec);      // 射频真实信道, 用来判断 set_channel 有没有生效
-    Serial.printf("S,ch=%d,gch=%d,link=%d,i2c=%d,bat=%d,mv=%d,x=%d,y=%d,z=%d,lim=%d,estop=%d,grip=%d,gripok=%d,rx=%lu,hz=%lu,err=%lu,pair=%lu,saved=%d\n",
+    Serial.printf("S,ch=%d,gch=%d,link=%d,i2c=%d,bat=%d,mv=%d,x=%d,y=%d,z=%d,lim=%d,estop=%d,grip=%d,gripok=%d,tap=%d,taps=%lu,rx=%lu,hz=%lu,err=%lu,pair=%lu,saved=%d\n",
                   curCh, (int)gch, linkState == ST_LINKED ? 1 : 0, roverOk ? 1 : 0,
                   (int)M5.Power.getBatteryLevel(), (int)M5.Power.getBatteryVoltage(),
                   (int)outX, (int)outY, (int)outZ, limitPct,
                   estop ? 1 : 0,
                   (gripDeg == 0xFF) ? -1 : (int)gripDeg,
                   gripSupported ? 1 : 0,
+                  tapEnabled ? 1 : 0, (unsigned long)tapCount,
                   (unsigned long)rxRate, (unsigned long)loopHz,
                   (unsigned long)i2cErrors, (unsigned long)pairCount, (int)savedCh);
 }
@@ -455,7 +546,7 @@ static void drawUi() {
         d->setTextColor(TFT_DARKGREY, TFT_BLACK);
         d->print("GRIP  --    ");
     } else {
-        // 角度条: 0..45 度映射到 0..40 px
+        // 角度条: 0..90 度映射到 0..40 px
         int w = gripDeg * 40 / RC_GRIP_MAX_DEG;
         d->setTextColor(TFT_DARKGREY, TFT_BLACK);
         d->print("GRIP ");
@@ -492,16 +583,24 @@ void setup() {
 
     // 夹爪初始状态: 张开。RoverC Pro 写了会动, 标准版写了没人应答也无副作用。
     gripTarget = RC_GRIP_OPEN_DEG;
+    gripFinalTarget = RC_GRIP_OPEN_DEG;
     gripPending = false;
     gripDeg = 0xFF;
     gripSupported = false;
 
     Serial.begin(115200);
     delay(100);
-    Serial.println("\n[RoverC] master v3.3.0 (ESP-NOW + channel pairing + gripper)");
+    Serial.println("\n[RoverC] master v3.3.2 (ESP-NOW + channel pairing + gripper + IMU tap)");
 
     prefs.begin("roverc", false);
     savedCh = prefs.getUChar("ch", 0);
+    // IMU 敲击自动抓取: 检测 IMU 是否可用, 从 NVS 恢复上次开关
+    bool imuOK = M5.Imu.isEnabled();
+    tapEnabled = imuOK && prefs.getUChar("tap", 0);
+    tapThreshG = prefs.getUChar("tapt", (uint8_t)(TAP_THRESH_G * 100)) / 100.0f;
+    tapArmed = true;
+    Serial.printf("[TAP] IMU=%s auto=%s thresh=%.2fg\n",
+                  imuOK ? "OK" : "N/A", tapEnabled ? "ON" : "OFF", tapThreshG);
     Serial.printf("[PAIR] saved ch=%d\n", (int)savedCh);
 
     initEspNow();
@@ -618,6 +717,9 @@ void loop() {
         pushMotor();
         pushGripper();      // 舵机写也放主循环, 不放 WiFi 回调
     }
+
+    // 敲击检测(10ms 节拍, 独立于电机 20ms)
+    pollTap();
 
     // 底座重探
     static uint32_t lastProbeMs = 0;

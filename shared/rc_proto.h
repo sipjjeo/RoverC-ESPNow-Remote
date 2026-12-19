@@ -31,13 +31,17 @@
 #define RC_REPAIR_MS 4000        // 锁定后多久收不到对方就重新扫描
 
 // ---- RoverC Pro 舵机夹爪 (SG92R) ----
-// 夹爪开合角 90°, 但舵机机械行程只有 0-45° (500-1000us),
-// 超范围会堵转发热最终烧舵机, 所以这里硬限幅。
+// 官方实现: Servo_angle(ch, degree) -> Send_iic((ch-1)|0x10, min(90,max(0,degree)))
+// 官方示例: Servo_angle(1, 90)=夹紧, Servo_angle(1, 0)=张开。
+// 角度模式范围 0-90°(不是脉宽模式的 500-1000us)。v3.3.2 修正:
+// 之前误限幅 0-45 / 夹紧只给 42° -> 只有一半行程, 实机"合不上"。
 #define RC_GRIP_MIN_DEG   0
-#define RC_GRIP_MAX_DEG   45
-#define RC_GRIP_OPEN_DEG  2       // 张开
-#define RC_GRIP_CLOSE_DEG 42      // 夹紧(留 3° 余量, 避免顶死)
-#define RC_GRIP_DEADBAND  2       // 目标角变化超过这么多度才真正下发
+#define RC_GRIP_MAX_DEG   90
+#define RC_GRIP_OPEN_DEG  0       // 张开(官方 0°)
+#define RC_GRIP_CLOSE_DEG 85      // 夹紧(官方 90°, 留 5° 余量防顶死)
+#define RC_GRIP_DEADBAND  1       // 渐进闭合每步 1°, 死区同步收紧
+#define RC_GRIP_STEP_MS   20      // 渐进步进间隔: 0->85 约 1.7s, 慢速平稳
+#define RC_GRIP_STEP_DEG  1       // 每步角度
 
 enum {
     RC_PKT_CMD    = 1,   // 遥控 -> 主控
@@ -71,7 +75,7 @@ struct __attribute__((packed)) rc_cmd_t {
     uint8_t  limit;   // 限速 10..100
     uint8_t  flags;
     uint8_t  gripper; // 夹爪: 0=保持 1=张开 2=夹紧
-    uint8_t  gripDeg; // 夹爪目标角 0..45 (可选, 供细调)
+    uint8_t  gripDeg; // 夹爪目标角 0..90 (可选, 供细调)
     uint16_t seq;
     uint8_t  chk;
 };
@@ -89,7 +93,7 @@ struct __attribute__((packed)) rc_tele_t {
     int16_t  mv;        // 主控电压 mV
     uint8_t  ch;        // 当前锁定信道
     int8_t   rssi;      // 预留(本版 ESP-IDF 取不到)
-    uint8_t  gripDeg;   // 夹爪当前实际角度 0..45 (0xFF = 未启用/无舵机)
+    uint8_t  gripDeg;   // 夹爪当前实际角度 0..90 (0xFF = 未启用/无舵机)
     uint8_t  gripOk;    // 1 = 舵机写入成功
     uint16_t seq;
     uint8_t  chk;

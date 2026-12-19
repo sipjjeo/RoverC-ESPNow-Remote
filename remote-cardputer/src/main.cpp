@@ -524,15 +524,15 @@ static void bar(int x, int y, int w, int h, int pct, uint16_t col, uint16_t bg) 
 // 紧凑版夹爪图标(横排, 高 11px): 上下两根钳指, 张口大小随角度变化
 // gap = 5(全开) .. 1(夹紧), 开口朝右, 像真的钳子
 static void drawClawMini(int cx, int cy, int deg, uint16_t col) {
-    int gap = 1 + (45 - constrain(deg, 0, 45)) * 4 / 45;
+    int gap = 1 + (RC_GRIP_MAX_DEG - constrain(deg, 0, RC_GRIP_MAX_DEG)) * 4 / RC_GRIP_MAX_DEG;
     // 上钳指
     canvas.fillTriangle(cx - 8, cy - 6, cx + 2, cy - gap, cx + 2, cy - gap + 1, col);
     canvas.fillTriangle(cx - 8, cy - 6, cx - 8, cy - 5, cx + 2, cy - gap + 1, col);
     // 下钳指
     canvas.fillTriangle(cx - 8, cy + 6, cx + 2, cy + gap, cx + 2, cy + gap - 1, col);
     canvas.fillTriangle(cx - 8, cy + 6, cx - 8, cy + 5, cx + 2, cy + gap - 1, col);
-    // 夹着的物件
-    if (deg <= 30) canvas.fillRect(cx - 4, cy - gap + 2, 5, gap * 2 - 4, C_Y);
+    // 夹着的物件(半开到夹紧之间画固定小方块, 不依赖 gap 避免负值)
+    if (deg >= 40 && deg <= 82) canvas.fillRect(cx - 4, cy - 2, 5, 5, C_Y);
 }
 
 static void drawPairing() {
