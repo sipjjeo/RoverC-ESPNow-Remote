@@ -1,6 +1,6 @@
 # 📤 M5Burner 发布资料 ③ — 遥控端 B (M5Stack StickS3)
 
-> 版本 v3.3.1 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
+> 版本 v3.3.2 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
 
 ---
 
@@ -8,16 +8,16 @@
 
 | 表单字段 | 填写内容 |
 | --- | --- |
-| **固件名称** | `RoverC Remote (StickS3) v3.3.1` |
+| **固件名称** | `RoverC Remote (StickS3) v3.3.2` |
 | **固件类型** | `工具` |
 | **适配设备** | `StickS3` |
 | **固件描述** | 见下方「固件描述」 |
-| **版本号** | `3.3.1` |
+| **版本号** | `3.3.2` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_sticks3.png` (800×600) |
 | **固件文件** | `release/RoverC_Remote_StickS3_merged.bin` (1,019,568 B) |
-| **校验 SHA256** | `23d3cd0a10973c66368a21570ba443187c75d2a4b511b61f376b1cd330e6b734` |
+| **校验 SHA256** | `bcac3ab7691115b74716dcb66530a1b7f126aceb77ab465cc109f8935beb48ca` |
 
 > **适配设备** 在下拉里搜 `StickS3`（页面显示为 "StickS3"，共 210 个固件）。
 > ⚠️ 不要选 `StickC-Plus2`（那是主控）、`StickS3 Lite` 或 `StickC` 系列。
@@ -73,15 +73,20 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack StickS3 (K150) 迷你遥控�
 ## 版本说明
 
 ```markdown
-## v3.3.1
+## v3.3.2
+
+- 🦾 修正夹爪角度: 官方角度模式 0-90°(夹紧90/张开0), 之前限到45°导致合不上
+- 🐢 渐进式慢速闭合: 每20ms走1°, 全程约1.7s, 防电流冲击+贴合加力
+- 👆 新增 IMU 敲击自动抓取(可选): 碰一下机身夹紧, 再敲一下张开
+## v3.3.2
 
 - 🔧 修复 Z 键夹爪无法张开（状态判断改用回传角度 + 指令连发 400ms 抗丢包）
 - 🔧 两个 ESP32-S3 遥控端 flash 模式改 DIO 兼容模式
 - 🩺 遥控端心跳新增 `grip` / `gripok` 字段
 
-## v3.3.1
+## v3.3.2
 
-- 🤖 三端固件版本号统一为 v3.3.1（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
+- 🤖 三端固件版本号统一为 v3.3.2（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
 - 📦 整包补齐 `boot_app0`（OTA 数据分区），M5Burner 烧录后 OTA 分区不再为空
 - 🔧 新增 `merge_bin.py` 构建后置脚本，`pio run` 会自动产出 0x0 起始的完整整包
 - 📄 文档与发布流程同步更新
@@ -125,10 +130,10 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack StickS3 (K150) 迷你遥控�
 | --- | --- |
 | 文件名 | `RoverC_Remote_StickS3_merged.bin` |
 | 大小 | 1,019,568 B |
-| SHA256 | `23d3cd0a10973c66368a21570ba443187c75d2a4b511b61f376b1cd330e6b734` |
+| SHA256 | `bcac3ab7691115b74716dcb66530a1b7f126aceb77ab465cc109f8935beb48ca` |
 | 芯片 | ESP32-S3-PICO-1-N8R8 |
 | 烧录地址 | `0x0`（完整整包） |
-| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.1/RoverC_Remote_StickS3_merged.bin |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.2/RoverC_Remote_StickS3_merged.bin |
 
 M5Burner 上传时直接选这个 `.bin` 即可，不用改任何偏移。
 
