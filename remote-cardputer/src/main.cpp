@@ -82,6 +82,7 @@ uint8_t gripCmd = RC_GRIP_HOLD;      // 最近一次发给主控的夹爪指令
 uint8_t gripDeg = 0xFF;              // 主控回传的实际角度, 0xFF = 还没有
 bool    gripOk = false;              // 主控报告舵机可用
 bool    gripMoving = false;          // 夹爪正在动(等回传角度收敛)
+uint32_t gripHoldUntil = 0;          // 指令保持到这个时刻(ms), 期间每帧都带 GRIP, 抗丢包
 
 bool imuOk = false;
 float accBias[3] = {0, 0, 0};
@@ -488,9 +489,18 @@ static void updateKeys() {
                              : (limitPct == 50) ? 70 : (limitPct == 70) ? 85 : 100;
                     break;
                 case 'z':   // 夹爪 开/合 切换 (RoverC Pro)
-                    gripCmd = (gripCmd == RC_GRIP_CLOSE) ? RC_GRIP_OPEN : RC_GRIP_CLOSE;
-                    gripMoving = true;
-                    M5.Speaker.tone(gripCmd == RC_GRIP_CLOSE ? 1700 : 2900, 90);
+                    // 用主控回传的角度判断当前状态, 而不是本地 gripCmd(发完就被清成 HOLD)
+                    // 回传无效时默认当作张开 -> 首次按 Z 先夹紧
+                    {
+                        bool isClosed = (gripDeg != 0xFF && gripDeg >= RC_GRIP_CLOSE_DEG - 3);
+                        gripCmd = isClosed ? RC_GRIP_OPEN : RC_GRIP_CLOSE;
+                        gripHoldUntil = millis() + 400;   // 连续发 400ms (~20 帧), 抗丢包
+                        gripMoving = true;
+                        M5.Speaker.tone(gripCmd == RC_GRIP_CLOSE ? 1700 : 2900, 90);
+                        Serial.printf("[GRIP] key Z -> %s (cur=%d)\n",
+                                      gripCmd == RC_GRIP_CLOSE ? "CLOSE" : "OPEN",
+                                      (int)gripDeg);
+                    }
                     break;
                 case '1': limitPct = 30; break;
                 case '2': limitPct = 50; break;
@@ -784,9 +794,12 @@ void loop() {
     if (millis() - lastSendMs >= (1000 / RC_CMD_HZ)) {
         lastSendMs = millis();
         sendCmd();
-        // 夹爪指令只发一次, 之后回到 HOLD —— 边沿语义,
-        // 这样即使后面丢包, 主控也不会反复收到"夹紧"而顶死舵机
-        if (gripCmd != RC_GRIP_HOLD) gripCmd = RC_GRIP_HOLD;
+        // 夹爪指令连续发 gripHoldUntil (400ms ~20帧) 后回 HOLD。
+        // 单帧边沿语义太脆弱: 那一帧丢了夹爪就永远不动 (实机 Z 键无反应的根因)。
+        // 主控侧有死区 + 角度限幅, 重复收到同一目标角不会顶死舵机, 所以持续发是安全的。
+        if (gripCmd != RC_GRIP_HOLD && millis() >= gripHoldUntil) {
+            gripCmd = RC_GRIP_HOLD;
+        }
     }
 
     // 链路超时
@@ -815,10 +828,11 @@ void loop() {
     static uint32_t lastDbgMs = 0;
     if (millis() - lastDbgMs >= 1000) {
         lastDbgMs = millis();
-        Serial.printf("S,ch=%d,state=%s,imu=%d,x=%d,y=%d,z=%d,lim=%d,estop=%d,link=%d,lq=%d,tx=%lu,pair=%lu,peer=%d\n",
+        Serial.printf("S,ch=%d,state=%s,imu=%d,x=%d,y=%d,z=%d,lim=%d,estop=%d,link=%d,lq=%d,tx=%lu,pair=%lu,peer=%d,grip=%d,gripok=%d\n",
                       curCh, pState == P_LINKED ? "linked" : (pState == P_SCAN ? "scan" : "try"),
                       imuOk ? 1 : 0, outX, outY, outZ, limitPct, estop ? 1 : 0,
                       linkOk ? 1 : 0, linkQ, (unsigned long)txRate, (unsigned long)pairCount,
-                      cmdUnicast ? 1 : 0);
+                      cmdUnicast ? 1 : 0,
+                      (gripDeg == 0xFF) ? -1 : (int)gripDeg, gripOk ? 1 : 0);
     }
 }
