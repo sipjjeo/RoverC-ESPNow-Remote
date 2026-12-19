@@ -1,4 +1,4 @@
-# 📤 M5Burner 固件发布资料 — v3.3.0
+# 📤 M5Burner 固件发布资料 — v3.3.1
 
 **三款机型分别发布一次**，各自一个条目。详细的可复制内容在：
 
@@ -14,10 +14,10 @@
 
 | 表单字段 | 发布一 主控 | 发布二 Cardputer | 发布三 StickS3 |
 | --- | --- | --- | --- |
-| **固件名称** | `RoverC Master v3.3.0` | `RoverC Remote (Cardputer ADV) v3.3.0` | `RoverC Remote (StickS3) v3.3.0` |
+| **固件名称** | `RoverC Master v3.3.1` | `RoverC Remote (Cardputer ADV) v3.3.1` | `RoverC Remote (StickS3) v3.3.1` |
 | **固件类型** | `工具` | `工具` | `工具` |
 | **适配设备** | `StickC-Plus2` | `Cardputer ADV` | `StickS3` |
-| **版本号** | `3.3.0` | `3.3.0` | `3.3.0` |
+| **版本号** | `3.3.1` | `3.3.1` | `3.3.1` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` | 同左 | 同左 |
 | **封面图** | `m5burner_cover_master.png` | `m5burner_cover_remote.png` | `m5burner_cover_sticks3.png` |
 | **固件文件** | `RoverC_Master_merged.bin` | `RoverC_Remote_CardputerADV_merged.bin` | `RoverC_Remote_StickS3_merged.bin` |
@@ -34,7 +34,7 @@
 - [x] bootloader 偏移正确：主控（ESP32）在 `0x1000`，两个遥控端（ESP32-S3）在 `0x0`
 - [x] 封面图 800×600，中文正常显示，无文字截断/重叠
 - [x] 描述中不含任何个人数据（本固件不使用 Wi-Fi，不存凭据）
-- [x] 版本号三端统一 v3.3.0，与 GitHub Release 一致
+- [x] 版本号三端统一 v3.3.1，与 GitHub Release 一致
 - [x] 三份固件来自同一份源码同一 tag，协议版本相同（`ver=3`）
 
 ---

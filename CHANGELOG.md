@@ -1,15 +1,27 @@
 # 📋 Changelog
 
-## 🔧 v3.3.1 — 修复 ESP32-S3 遥控端 QIO 启动卡死（2026-12-19）
+## 🔧 v3.3.1 — 修复 Z 键夹爪 + DIO 兼容模式（2026-12-19）
 
-**实机 debug 发现**：部分 Cardputer ADV 板（XMC flash，如 MAC `b8:1f:3f:6f:34:70`）
-刷 v3.3.0 的 QIO 整包后，ROM 停在 `ets_loader.c 78` 每 1.2 秒 `TG0WDT_SYS_RST` 反复复位，应用完全起不来。
+**🐛 Z 键夹爪无法开合（代码 bug，已修）**：
 
-- 🔍 排查：v3.2.1 对照 / 擦除 NVS / 四种 DTR/RTS / **裸固件（不引任何库）** 均同样复位 → 排除固件代码
-- 🎯 根因：**QIO 模式与这块 XMC flash 不兼容**；改 DIO 后 `0` 次复位、心跳正常
-- ✅ 修复：两个 ESP32-S3 遥控端（`remote-cardputer`、`remote-sticks3`）的 `platformio.ini` 与 `merge_bin.py`
-  全部由 `qio` 改为 `dio`（主控本来就是 dio，不受影响）
-- ℹ️ DIO 是兼容模式，速度略慢但所有 flash 都能跑；对这个 50Hz 遥控链路无感知影响
+- 状态判断错误：原 `gripCmd` 发完一帧就清成 HOLD，下次按 Z 时永远判断成「当前 HOLD → 设 CLOSE」，
+  **永远无法张开**。改用主控回传的实际角度 `gripDeg` 判断当前开合状态
+- 单帧丢包：夹爪指令只发 1 帧就复位，那帧丢了爪子就永久不动。改为连续发 400ms（约 20 帧）抗丢包；
+  主控侧有死区 + 角度限幅，重复发同一目标角不会顶死舵机
+- 遥控端心跳新增 `grip` / `gripok` 字段，加 `[GRIP]` 按键日志，便于实机观测
+
+**⚠️ 实机 debug 的重要结论：COM8 板反复重启是硬件问题，非固件**：
+
+- 现象：Cardputer ADV（MAC `b8:1f:3f:6f:34:70`）刷任何固件后每 1.2 秒 `TG0WDT_SYS_RST` 复位
+- 决定性实验：**完全擦除 flash 后空芯片**（无 app，ROM 只报 `invalid header: 0xffffffff`）
+  仍每 1.2 秒复位 → 复位源在芯片/硬件层，与 flash 内容无关
+- 排除项：裸固件（不引任何库）/ v3.2.1 / v3.3.0 / 四种 DTR-RTS 组合 / eFuse 加密 —— 全部同样复位
+- 一度误判为 QIO flash 模式不兼容（改 DIO 后短暂窗口看似正常），后被空芯片实验证伪
+- ✅ 处理：两个 ESP32-S3 遥控端的 `platformio.ini` 与 `merge_bin.py` 由 `qio` 改为 `dio`
+  （DIO 是更保守的兼容模式，所有 flash 都能跑，对 50Hz 链路无感知影响；保留此改动无害）
+- 👉 该板需用户物理排查：电源键彻底断电、换 USB 线/口、拔电池单用 USB 供电
+
+> 📌 注：v3.3.1 固件已在 CI 编译发布，但 Z 键修复在这块故障板上无法完成实机验证。
 
 ## 🦾 v3.3.0 — RoverC Pro 舵机夹爪（2026-12-19）
 

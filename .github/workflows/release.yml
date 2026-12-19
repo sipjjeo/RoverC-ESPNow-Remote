@@ -77,10 +77,19 @@ jobs:
             | `RoverC_Remote_CardputerADV_merged.bin` | M5Stack Cardputer ADV 遥控端 | `0x0` |
             | `RoverC_Remote_StickS3_merged.bin` | M5Stack StickS3 遥控端 | `0x0` |
 
+            ### 🦾 RoverC Pro 伺服夹爪（v3.3.0+）
+
+            - 主控支持 Pro 版 SG92R 夹爪（I2C 0x38 的 0x10 寄存器），角度硬限幅 0–45° 防烧舵机
+            - 遥控端按 `Z` 切换 张开/夹紧；dashboard 底部 GRIP 面板显示钳口 + 角度 + OPEN/HOLD
+            - 标准版 RoverC 无此机构，显示 `N/A no servo`，写入无人应答无副作用
+            - 夹爪运动期间轮速压到 30%（保护 700mAh 电池）；急停只停电机不动夹爪
+
             ### ⚠️ 注意事项
 
-            - 主控与遥控端必须**烧同一版本**，协议头 `ver=3` 不一致的帧会被直接丢弃
-            - **StickS3 刷完必须断电重启**（电源键关机再开），ESP32-S3 的 USB-Serial-JTAG
-              上 `esptool` 复位不生效，芯片会停在 `boot:0x0 (DOWNLOAD)` 不跑应用
+            - 主控与遥控端必须**烧同一版本**，协议头 `ver=4` 不一致的帧会被直接丢弃
+            - **ESP32-S3 遥控端（Cardputer / StickS3）刷完可能需断电重启**：USB-Serial-JTAG 上
+              `esptool` 复位不生效，芯片会停在下载模式不跑应用。按电源键关机再开即可
             - 首次使用两端同时上电，自动扫信道配对（通常 1~3 秒，蜂鸣两短声表示成功）
             - 配对失败：主控长按 A 键 1.2s、遥控端按 `P`（Cardputer）或长按 KEY1（StickS3）
+            - 若刷完每 1.2 秒反复 `TG0WDT_SYS_RST` 复位且空芯片也如此 → 是硬件/供电问题，
+              换 USB 线/口、拔电池单用 USB 供电、电源键彻底断电试试

@@ -1,6 +1,6 @@
 # 📤 M5Burner 发布资料 ② — 遥控端 A (M5Stack Cardputer ADV)
 
-> 版本 v3.3.0 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
+> 版本 v3.3.1 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
 
 ---
 
@@ -8,16 +8,16 @@
 
 | 表单字段 | 填写内容 |
 | --- | --- |
-| **固件名称** | `RoverC Remote (Cardputer ADV) v3.3.0` |
+| **固件名称** | `RoverC Remote (Cardputer ADV) v3.3.1` |
 | **固件类型** | `工具` |
 | **适配设备** | `Cardputer ADV` |
 | **固件描述** | 见下方「固件描述」 |
-| **版本号** | `3.3.0` |
+| **版本号** | `3.3.1` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_remote.png` (800×600) |
-| **固件文件** | `release/RoverC_Remote_CardputerADV_merged.bin` (1,028,880 B) |
-| **校验 SHA256** | `57cd5a768dd8a5cbace7e102c6f6a5b9ff3afc897273e076955fc3e6a7e34385` |
+| **固件文件** | `release/RoverC_Remote_CardputerADV_merged.bin` (1,029,024 B) |
+| **校验 SHA256** | `500abc866e5bb92705a6bf5191acea37c059926b8af559632e1d6f97b1325779` |
 
 > **适配设备** 在下拉里搜 `Cardputer ADV`（页面显示为 "Cardputer ADV"，共 326 个固件）。
 > ⚠️ 注意别选成 `Cardputer`（标准版，无 BMI270 体感），本固件需要 ADV 版。
@@ -82,9 +82,15 @@ dashboard 底部有独立的 GRIP 面板：钳口图标（开口大小随角度�
 ## 版本说明
 
 ```markdown
-## v3.3.0
+## v3.3.1
 
-- 🤖 三端固件版本号统一为 v3.3.0（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
+- 🔧 修复 Z 键夹爪无法张开（状态判断改用回传角度 + 指令连发 400ms 抗丢包）
+- 🔧 两个 ESP32-S3 遥控端 flash 模式改 DIO 兼容模式
+- 🩺 遥控端心跳新增 `grip` / `gripok` 字段
+
+## v3.3.1
+
+- 🤖 三端固件版本号统一为 v3.3.1（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
 - 📦 整包补齐 `boot_app0`（OTA 数据分区），M5Burner 烧录后 OTA 分区不再为空
 - 🔧 恢复 `merge_bin.py` 构建后置脚本，`pio run` 会自动产出 0x0 起始的完整整包
 - 📄 文档与发布流程同步更新
@@ -123,10 +129,10 @@ dashboard 底部有独立的 GRIP 面板：钳口图标（开口大小随角度�
 | 项 | 值 |
 | --- | --- |
 | 文件名 | `RoverC_Remote_CardputerADV_merged.bin` |
-| 大小 | 1,028,880 B |
-| SHA256 | `57cd5a768dd8a5cbace7e102c6f6a5b9ff3afc897273e076955fc3e6a7e34385` |
+| 大小 | 1,029,024 B |
+| SHA256 | `500abc866e5bb92705a6bf5191acea37c059926b8af559632e1d6f97b1325779` |
 | 芯片 | ESP32-S3FN8 (M5Stack Cardputer ADV) |
 | 烧录地址 | `0x0`（完整整包） |
-| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.0/RoverC_Remote_CardputerADV_merged.bin |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.1/RoverC_Remote_CardputerADV_merged.bin |
 
 整包结构：bootloader @ `0x0` · 分区表 @ `0x8000` · boot_app0 @ `0xe000` · app @ `0x10000`。
