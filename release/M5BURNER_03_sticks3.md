@@ -16,8 +16,8 @@
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_sticks3.png` (800×600) |
-| **固件文件** | `release/RoverC_Remote_StickS3_merged.bin` (1,019,552 B) |
-| **校验 SHA256** | `16c4b0194b04f991ef0f6f8a36a72d134799e7294a2da54b0cef6ab5f931c854` |
+| **固件文件** | `release/RoverC_Remote_StickS3_merged.bin` (1,019,568 B) |
+| **校验 SHA256** | `36068d561af101876f28c73e9dd9621e34241488ea9ccd778811c74bb560019e` |
 
 > **适配设备** 在下拉里搜 `StickS3`（页面显示为 "StickS3"，共 210 个固件）。
 > ⚠️ 不要选 `StickC-Plus2`（那是主控）、`StickS3 Lite` 或 `StickC` 系列。
@@ -118,8 +118,8 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack StickS3 (K150) 迷你遥控�
 | 项 | 值 |
 | --- | --- |
 | 文件名 | `RoverC_Remote_StickS3_merged.bin` |
-| 大小 | 1,019,552 B |
-| SHA256 | `16c4b0194b04f991ef0f6f8a36a72d134799e7294a2da54b0cef6ab5f931c854` |
+| 大小 | 1,019,568 B |
+| SHA256 | `36068d561af101876f28c73e9dd9621e34241488ea9ccd778811c74bb560019e` |
 | 芯片 | ESP32-S3-PICO-1-N8R8 |
 | 烧录地址 | `0x0`（完整整包） |
 | 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.0/RoverC_Remote_StickS3_merged.bin |
