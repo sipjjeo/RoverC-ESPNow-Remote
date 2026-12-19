@@ -23,6 +23,7 @@ def rgb565(c):
 C_BG, C_HDR, C_DIM = 0x0861, 0x18E3, 0x7BEF
 C_X, C_Y, C_Z = 0x07FF, 0xFFE0, 0xFD20
 C_GRN, C_ORG, C_RED, C_WHT = 0x2FE6, 0xFC60, 0xF800, 0xFFFF
+C_BLU, C_CYN, C_PUR = 0x2945, 0x07FF, 0x8010
 DARKBAR = 0x2124
 
 FONT_PATHS = ["C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/arial.ttf"]
@@ -50,6 +51,35 @@ def rect(x, y, w, h, c):
 
 def text(x, y, s, c, f=F1):
     d.text((x * S, y * S), s, font=f, fill=rgb565(c))
+
+
+def tri(x0, y0, x1, y1, x2, y2, c):
+    d.polygon([(x0 * S, y0 * S), (x1 * S, y1 * S), (x2 * S, y2 * S)], fill=rgb565(c))
+
+
+def roundrect(x, y, w, h, r, c, outline=None):
+    d.rounded_rectangle([x * S, y * S, (x + w) * S - 1, (y + h) * S - 1],
+                        radius=r * S, fill=rgb565(c),
+                        outline=rgb565(outline) if outline is not None else None)
+
+
+def claw_mini(cx, cy, deg, col):
+    """夹爪图标: 上下两根钳指, 张口大小随角度变化
+    deg=0(全开) 口最大, deg=45(夹紧) 口最小 —— 开口朝右, 像真的钳子"""
+    gap = 1 + (45 - max(0, min(45, deg))) * 4 // 45     # 1..5
+    # 上钳指
+    d.polygon([((cx - 8) * S, (cy - 6) * S),
+               ((cx + 2) * S, (cy - gap) * S),
+               ((cx + 2) * S, (cy - gap + 1) * S),
+               ((cx - 8) * S, (cy - 5) * S)], fill=rgb565(col))
+    # 下钳指
+    d.polygon([((cx - 8) * S, (cy + 6) * S),
+               ((cx + 2) * S, (cy + gap) * S),
+               ((cx + 2) * S, (cy + gap - 1) * S),
+               ((cx - 8) * S, (cy + 5) * S)], fill=rgb565(col))
+    # 夹着的物件
+    if deg <= 30:
+        rect(cx - 4, cy - gap + 2, 5, gap * 2 - 4, C_Y)
 
 
 # ---------------- 顶栏 ----------------
@@ -80,6 +110,25 @@ for i, (name, v) in enumerate(wheels):
         y0 = 85 + (15 - h if v >= 0 else 1)
         rect(bx + 11, y0, 6, h, C_GRN if v >= 0 else C_RED)
 
+# ---------------- 夹爪面板 (RoverC Pro) ----------------
+PX, PY, PW, PH = 4, 102, 118, 11
+roundrect(PX, PY, PW, PH, 3, C_BLU, C_DIM)
+text(PX + 3, PY + 2, "GRIP", C_DIM)
+# 演示: 夹紧状态 (42 度)
+GRIP_DEG = 42
+closed = GRIP_DEG >= 42 - 3
+gc = C_PUR if closed else C_CYN
+claw_mini(PX + 36, PY + 5, GRIP_DEG, gc)
+text(PX + 46, PY + 2, "%2d" % GRIP_DEG, gc)
+text(PX + 58, PY + 2, "d", C_DIM)
+# 竖直开合条
+BX, BW = PX + 70, 6
+d.rectangle([BX * S, (PY + 2) * S, (BX + BW) * S - 1, (PY + 8) * S - 1], outline=rgb565(C_DIM))
+fh = (7 - 2) * GRIP_DEG // 45
+if fh > 0:
+    rect(BX + 1, PY + 8 - fh, BW - 2, fh, gc)
+text(PX + 80, PY + 2, "HOLD" if closed else "OPEN", gc)
+
 # ---------------- 右：状态 ----------------
 text(126, 20, "SPD  70%", C_DIM)
 rect(126, 31, 106, 9, C_DIM)
@@ -98,7 +147,7 @@ text(146, 96, "RUN", 0x0000, F2)
 
 # ---------------- 底栏 ----------------
 d.line([0, 113 * S, W, 113 * S], fill=rgb565(C_HDR))
-text(5, 117, "W A S D move   Q E turn   SPACE stop", C_DIM)
+text(5, 117, "W A S D move   Q E turn   SPACE stop   Z grip", C_DIM)
 text(5, 127, "T tilt C cal G gear X stop P pair R flip", C_DIM)
 
 out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")

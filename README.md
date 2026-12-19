@@ -15,6 +15,7 @@
 ## 🏁 特性
 
 - 🛜 **ESP-NOW 直连**：2.4G 点对点，无 AP、无握手延迟，遥控端 50Hz 下发指令
+- 🦾 **Pro 版伺服夹爪**：RoverC Pro (K036-B) 的 SG92R 夹爪可无线开合，dashboard 一目了然（标准版自动忽略）
 - 📡 **信道自动配对**：1~13 全扫，握手成功锁定并写入 NVS，下次开机秒连；带随机抖动，避免两端相位锁死
 - 🎯 **单播 + 广播混合**：配对期广播找对方，锁定后指令走单播吃 ACK 重传，实测收包率从 ~70% 提到接近满帧
 - 🛑 **安全兜底**：500ms 收不到指令主控自动停车；急停锁、限速档、遥控端摇晃手势急停
@@ -28,8 +29,30 @@
 | --- | --- | --- |
 | 主控 | M5StickC Plus2 (K016-P2) | ESP32-PICO-V3-02 / 8MB Flash / 200mAh |
 | 底盘 | M5Stack RoverC (K036) | 4×N20 麦轮 / I2C 0x38 / SCL=G26 SDA=G0 |
+| 底盘（Pro） | M5Stack RoverC **Pro** (K036-B) | 同上 + **SG92R 伺服夹爪** + 2× 舵机拓展口 + 16340 可换电池 |
 | 遥控 A | M5Stack Cardputer ADV | ESP32-S3FN8 / 240×135 / TCA8418 键盘 / BMI270 |
 | 遥控 B | M5Stack StickS3 (K150) | ESP32-S3-PICO-1-N8R8 / 135×240 / BMI270 / IR / 250mAh |
+
+### 🦾 RoverC Pro 的伺服夹爪
+
+**标准版 RoverC 没有夹爪，Pro 版（K036-B）才有。** 固件对两者通用：
+标准版写舵机寄存器没人应答，不会有任何副作用。
+
+夹爪通过底座 I2C（`0x38`）的 `0x10` 寄存器控制（角度模式）：
+
+| 项 | 值 |
+| --- | --- |
+| 舵机型号 | SG92R（PWM 50 Hz） |
+| 机械行程 | **0–45°**（500–1000 µs） |
+| 张开 | 2° |
+| 夹紧 | 42°（留 3° 余量，不顶死） |
+| 协议 | `gripper` 三态：保持 / 张开 / 夹紧 |
+
+> ⚠️ **角度必须限幅 0–45°**。官方 Arduino 示例里的 `Servo_angle(1, 90)` 是通用示例值，
+> 不适用于本夹爪 —— SG92R 顶在 90° 会堵转发热，最终烧舵机。协议层和主控都做了硬限幅。
+
+主控在夹爪运动期间会把轮速压到 30%（700mAh 电池同时供 4 电机 + 舵机，满载叠加容易欠压）；
+急停只停电机、**不动夹爪**，夹持的物品不会掉。
 
 ### 📱 两支遥控端怎么选
 
@@ -128,9 +151,11 @@ M5Burner 或 `esptool` 直接烧到 `0x0`。中间产物在 `.pio/build/<env>/` 
 | `X` | 急停锁切换 |
 | `R` | 屏幕上下翻转 |
 | `P` | 强制重新配对 |
+| **`Z`** | **夹爪 张开 / 夹紧 切换**（RoverC Pro） |
 | 摇晃设备 | 手势急停 |
 
 主控：`BtnA` 短按切限速、长按 1.2s 重配；`BtnB` 急停。
+串口调试可用 `G,open` / `G,close` / `G,<角度>` 直接开合夹爪。
 
 **StickS3 端**（没有键盘，操作压到两个键）：
 
@@ -160,7 +185,7 @@ M5Burner 或 `esptool` 直接烧到 `0x0`。中间产物在 `.pio/build/<env>/` 
 
 ```
 # 主控
-S,ch=6,gch=6,link=1,i2c=1,bat=99,mv=4098,x=0,y=0,z=0,lim=70,estop=0,rx=49,hz=42000,err=0,pair=1,saved=6
+S,ch=6,gch=6,link=1,i2c=1,bat=99,mv=4098,x=0,y=0,z=0,lim=70,estop=0,grip=42,gripok=1,rx=49,hz=42000,err=0,pair=1,saved=6
 
 # 遥控端 Cardputer ADV
 S,ch=6,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=50,pair=1,peer=1
@@ -168,6 +193,8 @@ S,ch=6,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=50,pair=1,
 # 遥控端 StickS3（多 bat / chg 两个字段）
 S,ch=2,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=40,pair=1,peer=1,bat=77,chg=1
 ```
+
+> 主控心跳里的 `grip` 是夹爪当前角度（-1 = 还没写过舵机），`gripok` 表示舵机写入是否成功。
 
 读串口有一个坑：打开后必须 `dtr=False, rts=False` 并等 ≥1.2s 再读，翻转 DTR/RTS 会把芯片留在 ROM 下载模式。
 
@@ -180,6 +207,9 @@ S,ch=2,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=40,pair=1,
 - **`keysState()` 只返回缓冲区**，单次动作键必须 `isKeyPressed()` 做边沿检测
 - **ESP-NOW 默认开 modem sleep**，两端都要 `esp_wifi_set_ps(WIFI_PS_NONE)`
 - **broadcast peer 的 `channel` 必须填 0**，否则切信道后发不出去
+- **官方 `M5_RoverC::setServoPulse()` 有 bug**：声明写 `uint16_t` 却只传 `length=1`，而且是小端，与协议要求的大端（`0x20`=高字节、`0x21`=低字节）相反。**用角度模式（`setServoAngle`）绕开它**
+- **SG92R 夹爪只能转 0–45°**：官方示例的 `Servo_angle(1, 90)` 会把舵机顶死，堵转发热最终烧毁
+- **夹爪 I2C 写不能放 ESP-NOW 回调**：回调跑在高优先级 WiFi 任务里，必须放主循环
 - **ESP32-S3 的 USB-JTAG 上 `esptool` 复位不生效**：刷完 StickS3 串口一行都没有，读出来是 `boot:0x0 (DOWNLOAD(USB/UART0))` + `waiting for download`——芯片压根没离开下载模式。`--after hard_reset`、四种 DTR/RTS 组合、`--after soft_reset`（S3 不支持）全试过都回不来，**只有真正断电重启**才行。之后会看到 `boot:0x8 (SPI_FAST_FLASH_BOOT)`，一切正常
 
 ## 📊 项目状态

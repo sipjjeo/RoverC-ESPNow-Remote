@@ -1,6 +1,11 @@
 /*
- * rc_proto.h — RoverC 遥控链路协议 v3 (ESP-NOW 二进制帧 + 信道配对)
- * 主控(StickC Plus2) 与 遥控(Cardputer ADV) 共用, 两端必须同版本
+ * rc_proto.h — RoverC 遥控链路协议 v4 (ESP-NOW 二进制帧 + 信道配对 + 夹爪)
+ * 主控(StickC Plus2) 与 遥控(Cardputer ADV / StickS3) 共用, 三端必须同版本
+ *
+ * v4 变化:
+ *   - CMD 帧新增 gripper 字段, 支持 RoverC Pro 的伺服夹爪
+ *   - TELE 帧回传夹爪实际角度, 遥控端可显示夹爪状态
+ *   - 新增 RC_FLAG_GRIP 标志位
  *
  * v3 变化:
  *   - 每帧带 type 字段, 区分 CMD / TELE / BEACON / HELLO
@@ -13,7 +18,7 @@
 #include <string.h>
 
 #define RC_MAGIC 0xA7
-#define RC_VER 3
+#define RC_VER 4
 
 #define RC_CH_MIN 1          // 可配对信道范围
 #define RC_CH_MAX 13
@@ -24,6 +29,15 @@
 #define RC_BEACON_MS 250         // 主控广播心跳周期
 #define RC_PAIR_DWELL_MS 420     // 扫描时每个信道停留时间
 #define RC_REPAIR_MS 4000        // 锁定后多久收不到对方就重新扫描
+
+// ---- RoverC Pro 舵机夹爪 (SG92R) ----
+// 夹爪开合角 90°, 但舵机机械行程只有 0-45° (500-1000us),
+// 超范围会堵转发热最终烧舵机, 所以这里硬限幅。
+#define RC_GRIP_MIN_DEG   0
+#define RC_GRIP_MAX_DEG   45
+#define RC_GRIP_OPEN_DEG  2       // 张开
+#define RC_GRIP_CLOSE_DEG 42      // 夹紧(留 3° 余量, 避免顶死)
+#define RC_GRIP_DEADBAND  2       // 目标角变化超过这么多度才真正下发
 
 enum {
     RC_PKT_CMD    = 1,   // 遥控 -> 主控
@@ -37,6 +51,13 @@ enum {
     RC_FLAG_TILT  = 1 << 1,
     RC_FLAG_CAL   = 1 << 2,
     RC_FLAG_PAIR  = 1 << 3,   // 遥控端处于配对扫描中
+    RC_FLAG_GRIP  = 1 << 4,   // 本帧 gripper 字段有效
+};
+
+enum {
+    RC_GRIP_HOLD  = 0,   // 保持当前角度不动
+    RC_GRIP_OPEN  = 1,   // 张开
+    RC_GRIP_CLOSE = 2,   // 夹紧
 };
 
 // 遥控 -> 主控
@@ -49,6 +70,8 @@ struct __attribute__((packed)) rc_cmd_t {
     int8_t   z;       // 旋转   -100..100
     uint8_t  limit;   // 限速 10..100
     uint8_t  flags;
+    uint8_t  gripper; // 夹爪: 0=保持 1=张开 2=夹紧
+    uint8_t  gripDeg; // 夹爪目标角 0..45 (可选, 供细调)
     uint16_t seq;
     uint8_t  chk;
 };
@@ -66,6 +89,8 @@ struct __attribute__((packed)) rc_tele_t {
     int16_t  mv;        // 主控电压 mV
     uint8_t  ch;        // 当前锁定信道
     int8_t   rssi;      // 预留(本版 ESP-IDF 取不到)
+    uint8_t  gripDeg;   // 夹爪当前实际角度 0..45 (0xFF = 未启用/无舵机)
+    uint8_t  gripOk;    // 1 = 舵机写入成功
     uint16_t seq;
     uint8_t  chk;
 };
@@ -90,7 +115,7 @@ struct __attribute__((packed)) rc_hello_t {
     uint8_t  ver;
     uint8_t  type;      // RC_PKT_HELLO
     uint8_t  ch;        // 遥控当前所在信道
-    uint8_t  mac[6];    // 遥控 MAC
+    uint8_t  mac[6];
     uint16_t seq;
     uint8_t  chk;
 };
@@ -100,4 +125,10 @@ static inline uint8_t rc_checksum(const uint8_t *p, size_t n) {
     uint8_t s = 0x5A;
     for (size_t i = 0; i < n - 1; i++) s = (uint8_t)(s + p[i] * 3);
     return s;
+}
+
+// 夹爪角度硬限幅 —— 防止协议被篡改或遥控端有 bug 时顶死舵机
+static inline uint8_t rc_grip_deg(uint8_t deg) {
+    if (deg > RC_GRIP_MAX_DEG) deg = RC_GRIP_MAX_DEG;
+    return deg;
 }

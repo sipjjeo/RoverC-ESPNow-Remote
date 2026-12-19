@@ -228,6 +228,9 @@ static void sendCmd() {
     c.limit = (uint8_t)limitPct;
     c.flags = (estop ? RC_FLAG_ESTOP : 0) | RC_FLAG_TILT |   // 本机只有体感
               (calibrating ? RC_FLAG_CAL : 0) | (pState != P_LINKED ? RC_FLAG_PAIR : 0);
+    // 夹爪: 本机型暂未接入夹爪按键, 始终 HOLD(保持当前角度)
+    c.gripper = RC_GRIP_HOLD;
+    c.gripDeg = 0xFF;
     c.seq = seq++;
     c.chk = rc_checksum((const uint8_t *)&c, sizeof(c));
     if (cmdUnicast && masterKnown) {
@@ -580,7 +583,7 @@ static void drawDashboard() {
     canvas.print("K2 gear / hold calib");
     canvas.setTextColor(0x39E7, C_BG);
     canvas.setCursor(4, 229);
-    canvas.printf("StickS3 v3.2.1 %s", calibrating ? "CAL..." : "");
+    canvas.printf("StickS3 v3.3.0 %s", calibrating ? "CAL..." : "");
 }
 
 // ================= setup / loop =================
@@ -603,7 +606,7 @@ void setup() {
 
     Serial.begin(115200);
     delay(100);
-    Serial.println("\n[remote] RoverC Remote v3.2.1 (StickS3, ch pairing)");
+    Serial.println("\n[remote] RoverC Remote v3.3.0 (StickS3, ch pairing)");
     Serial.printf("[remote] board=%d  size=%dx%d\n", (int)M5.getBoard(),
                   (int)M5.Display.width(), (int)M5.Display.height());
 
@@ -635,7 +638,7 @@ void setup() {
     canvas.setTextSize(1);
     canvas.setTextColor(C_DIM, C_BG);
     canvas.setCursor(8, 126);
-    canvas.print("StickS3  v3.2.1");
+    canvas.print("StickS3  v3.3.0");
     canvas.setCursor(8, 140);
     canvas.printf("ch pairing saved=%d", (int)savedCh);
     canvas.pushSprite(0, 0);

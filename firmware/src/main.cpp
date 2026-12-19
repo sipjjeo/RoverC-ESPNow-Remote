@@ -1,8 +1,8 @@
 /*
  * ==================================================================
- *  RoverC Master 固件  v3.2.1  (ESP-NOW + 信道自动配对)
- *  硬件: M5StickC Plus2 (K016-P2) 直插 RoverC (K036) 底座
- *  链路: ESP-NOW  <->  M5Stack Cardputer ADV 遥控端
+ *  RoverC Master 固件  v3.3.0  (ESP-NOW + 信道自动配对 + 舵机夹爪)
+ *  硬件: M5StickC Plus2 (K016-P2) 直插 RoverC (K036) / RoverC Pro (K036-B) 底座
+ *  链路: ESP-NOW  <->  M5Stack Cardputer ADV / StickS3 遥控端
  *        同时保留 USB 串口 ASCII 调试通道
  * ==================================================================
  *  接线 / 总线:
@@ -10,6 +10,12 @@
  *  ⚠ Plus2 的 G0 兼作麦克风 CLK, 必须关闭 internal_mic
  *  ⚠ Plus2 无 AXP192, 必须把 HOLD(G4) 拉高
  *  ⚠ M5Unified: 内部 I2C=Wire1(21/22), HAT=Wire(0/26), 互不冲突
+ *
+ *  舵机夹爪 (仅 RoverC Pro, 标准版无此机构):
+ *    舵机接在底座 "舵机接口 1" -> I2C 寄存器 0x10 (角度模式)
+ *    SG92R 机械行程只有 0-45 度(500-1000us), 硬限幅在 RC_GRIP_MAX_DEG
+ *    协议里只有 setServoAngle() 可用: 官方 setServoPulse() 只写 1 字节
+ *    且字节序与协议大端要求相反, 属于官方库的 bug
  * ==================================================================
  *  信道配对 (v3 核心):
  *    1. 上电先读 NVS 里上次锁定的信道, 直接在那个信道上听 3 秒
@@ -59,6 +65,15 @@ uint32_t lastSmoothUs = 0;
 uint32_t rxFrames = 0, rxRate = 0, lastRateMs = 0;
 uint32_t i2cErrors = 0, loopHz = 0;
 int lastSentX = 999, lastSentY = 999, lastSentZ = 999;
+
+// ---- 舵机夹爪 (RoverC Pro 才有, 标准版写寄存器无人应答也无副作用) ----
+// 当前实际角度 / 目标角度, 0xFF 表示从未写过舵机
+uint8_t gripDeg = 0xFF;        // 已经下发到舵机的角度
+uint8_t gripTarget = RC_GRIP_OPEN_DEG;
+uint8_t gripCmd = RC_GRIP_HOLD; // 最近一次收到的夹爪指令
+bool    gripSupported = false;  // 舵机寄存器写入成功过
+bool    gripPending = false;    // 有待下发的夹爪动作
+uint32_t gripMoveMs = 0;        // 夹爪正在运动的时间窗(用于轮速降额)
 
 // ---- 信道配对状态 ----
 enum LinkState { ST_SCAN = 0, ST_LINKED = 1 };
@@ -112,7 +127,13 @@ static void pushMotor() {
         }
         return;
     }
-    float k = limitPct / 100.0f;
+    // 夹爪动作期间降轮速: 700mAh 电池同时供 4 电机 + 舵机,
+    // 满载叠加容易把母线电压拉低导致欠压复位 / 电机变慢
+    int lim = limitPct;
+    if (gripMoveMs && (millis() - gripMoveMs) < 400) {
+        if (lim > 30) lim = 30;
+    }
+    float k = lim / 100.0f;
     int x = clampi((int)lroundf(outX * k), -100, 100);
     int y = clampi((int)lroundf(outY * k), -100, 100);
     int z = clampi((int)lroundf(outZ * k), -100, 100);
@@ -125,6 +146,32 @@ static void pushMotor() {
     lastSentX = x;
     lastSentY = y;
     lastSentZ = z;
+}
+
+// ================= 舵机夹爪 (RoverC Pro) =================
+// 舵机走 I2C 0x38 的 0x10 寄存器(角度模式)。
+// 注意: 官方库的 setServoPulse() 有 bug(只写 1 字节 + 小端),
+//       所以这里只用 setServoAngle(), 脉宽模式不要用。
+static void gripSetTarget(uint8_t deg) {
+    uint8_t d = rc_grip_deg(deg);          // 硬限幅 0..45
+    if (gripDeg != 0xFF && abs((int)d - (int)gripDeg) < RC_GRIP_DEADBAND) {
+        return;                              // 死区内不动, 省 I2C 也防舵机抖
+    }
+    gripTarget = d;
+    gripPending = true;
+}
+
+// 实际写舵机。必须在主循环里调, 不能放 ESP-NOW 回调(高优先级 WiFi 任务)
+static void pushGripper() {
+    if (!gripPending) return;
+    if (!roverOk) return;                    // 底座不在线, 等下次
+    gripPending = false;
+    uint8_t d = rc_grip_deg(gripTarget);
+    rover.setServoAngle(0, d);              // pos=0 -> 寄存器 0x10 (舵机接口1)
+    gripDeg = d;
+    gripSupported = true;
+    gripMoveMs = millis();
+    Serial.printf("[GRIP] servo -> %u deg\n", (unsigned)d);
 }
 
 // ================= ESP-NOW =================
@@ -175,6 +222,8 @@ static void sendTelemetry() {
     t.mv    = (int16_t)constrain((int)M5.Power.getBatteryVoltage(), 0, 5000);
     t.ch    = curCh;
     t.rssi  = peerRssi;
+    t.gripDeg = gripDeg;                  // 夹爪当前实际角度, 0xFF = 没写过
+    t.gripOk  = gripSupported ? 1 : 0;
     t.seq   = teleSeq++;
     t.chk   = rc_checksum((const uint8_t *)&t, sizeof(t));
     broadcast(&t, sizeof(t));
@@ -228,6 +277,21 @@ static void onRecv(const uint8_t *mac, const uint8_t *data, int len) {
         tgtY = clampi(c.y, -100, 100);
         tgtZ = clampi(c.z, -100, 100);
         limitPct = clampi(c.limit ? c.limit : 100, 10, 100);
+
+        // ---- 夹爪 (RoverC Pro) ----
+        // 只在 flags 带 GRIP 位时才处理, 且用边沿语义:
+        // HOLD 表示"保持当前角度", 丢包时夹爪不会跳到未知角度。
+        if (c.flags & RC_FLAG_GRIP) {
+            gripCmd = c.gripper;
+            if (gripCmd == RC_GRIP_OPEN) {
+                gripSetTarget(RC_GRIP_OPEN_DEG);
+            } else if (gripCmd == RC_GRIP_CLOSE) {
+                gripSetTarget(RC_GRIP_CLOSE_DEG);
+            } else if (c.gripDeg != 0xFF && c.gripDeg <= RC_GRIP_MAX_DEG) {
+                gripSetTarget(c.gripDeg);    // 细调: 遥控端给了具体角度
+            }
+        }
+
         if (c.flags & RC_FLAG_ESTOP) {
             tgtX = tgtY = tgtZ = 0;
             estop = true;
@@ -292,6 +356,14 @@ static void handleLine(char *s) {
     } else if (s[0] == 'L' && s[1] == ',') {
         int n = 0;
         if (sscanf(s, "L,%d", &n) == 1) limitPct = clampi(n, 10, 100);
+    } else if (s[0] == 'G' && s[1] == ',') {
+        // 串口调试夹爪: G,open | G,close | G,<角度>
+        if (s[2] == 'o')      gripSetTarget(RC_GRIP_OPEN_DEG);
+        else if (s[2] == 'c') gripSetTarget(RC_GRIP_CLOSE_DEG);
+        else {
+            int n = 0;
+            if (sscanf(s + 2, "%d", &n) == 1) gripSetTarget((uint8_t)n);
+        }
     } else if (s[0] == 'P') {
         startScan();          // 串口 P = 强制重新配对
     } else if (s[0] == 'B') {
@@ -319,11 +391,14 @@ static void sendSerialStatus() {
     uint8_t gch = 0;
     wifi_second_chan_t gsec;
     esp_wifi_get_channel(&gch, &gsec);      // 射频真实信道, 用来判断 set_channel 有没有生效
-    Serial.printf("S,ch=%d,gch=%d,link=%d,i2c=%d,bat=%d,mv=%d,x=%d,y=%d,z=%d,lim=%d,estop=%d,rx=%lu,hz=%lu,err=%lu,pair=%lu,saved=%d\n",
+    Serial.printf("S,ch=%d,gch=%d,link=%d,i2c=%d,bat=%d,mv=%d,x=%d,y=%d,z=%d,lim=%d,estop=%d,grip=%d,gripok=%d,rx=%lu,hz=%lu,err=%lu,pair=%lu,saved=%d\n",
                   curCh, (int)gch, linkState == ST_LINKED ? 1 : 0, roverOk ? 1 : 0,
                   (int)M5.Power.getBatteryLevel(), (int)M5.Power.getBatteryVoltage(),
                   (int)outX, (int)outY, (int)outZ, limitPct,
-                  estop ? 1 : 0, (unsigned long)rxRate, (unsigned long)loopHz,
+                  estop ? 1 : 0,
+                  (gripDeg == 0xFF) ? -1 : (int)gripDeg,
+                  gripSupported ? 1 : 0,
+                  (unsigned long)rxRate, (unsigned long)loopHz,
                   (unsigned long)i2cErrors, (unsigned long)pairCount, (int)savedCh);
 }
 
@@ -373,6 +448,27 @@ static void drawUi() {
     d->setCursor(0, 112);
     if (linked) d->printf("peer ok  pair#%lu ", (unsigned long)pairCount);
     else        d->printf("scan ch%02d sav%d ", curCh, (int)savedCh);
+
+    // ---------- 夹爪状态 (RoverC Pro) ----------
+    d->setCursor(0, 128);
+    if (gripDeg == 0xFF) {
+        d->setTextColor(TFT_DARKGREY, TFT_BLACK);
+        d->print("GRIP  --    ");
+    } else {
+        // 角度条: 0..45 度映射到 0..40 px
+        int w = gripDeg * 40 / RC_GRIP_MAX_DEG;
+        d->setTextColor(TFT_DARKGREY, TFT_BLACK);
+        d->print("GRIP ");
+        d->setTextColor(gripCmd == RC_GRIP_CLOSE ? TFT_ORANGE : TFT_CYAN, TFT_BLACK);
+        d->printf("%2u", (unsigned)gripDeg);
+        d->setTextColor(TFT_DARKGREY, TFT_BLACK);
+        d->print(" ");
+        d->fillRect(50, 129, 40, 8, 0x2124);
+        d->fillRect(50, 129, w, 8, gripCmd == RC_GRIP_CLOSE ? TFT_ORANGE : TFT_CYAN);
+        d->setTextColor(TFT_DARKGREY, TFT_BLACK);
+        d->setCursor(94, 128);
+        d->print("deg");
+    }
 }
 
 // ================= setup / loop =================
@@ -394,9 +490,15 @@ void setup() {
     roverOk = rover.begin(&Wire, PIN_SDA, PIN_SCL);
     if (roverOk) rover.setSpeed(0, 0, 0);
 
+    // 夹爪初始状态: 张开。RoverC Pro 写了会动, 标准版写了没人应答也无副作用。
+    gripTarget = RC_GRIP_OPEN_DEG;
+    gripPending = false;
+    gripDeg = 0xFF;
+    gripSupported = false;
+
     Serial.begin(115200);
     delay(100);
-    Serial.println("\n[RoverC] master v3.2.1 (ESP-NOW + channel pairing)");
+    Serial.println("\n[RoverC] master v3.3.0 (ESP-NOW + channel pairing + gripper)");
 
     prefs.begin("roverc", false);
     savedCh = prefs.getUChar("ch", 0);
@@ -463,6 +565,10 @@ void loop() {
         lastUiMs = 0;
     }
 
+    // 主控本地也能开合夹爪(方便调试, 无需遥控端配合)
+    // 用法: 主控上短按 B 键的同时... 这里改用串口 G,open / G,close
+    // 遥控端是主入口, 主控只做被动执行
+
     // ---- 信道配对状态机 ----
     if (linkState == ST_SCAN) {
         // 扫描期每 150ms 喊一次, 别只在换台瞬间喊两嗓子
@@ -510,6 +616,7 @@ void loop() {
     if (millis() - lastMotorMs >= MOTOR_MS) {
         lastMotorMs = millis();
         pushMotor();
+        pushGripper();      // 舵机写也放主循环, 不放 WiFi 回调
     }
 
     // 底座重探

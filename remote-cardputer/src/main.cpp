@@ -1,7 +1,7 @@
 /*
  * ==================================================================
- *  RoverC Remote  v3.2.1   -   M5Stack Cardputer ADV
- *  ESP-NOW 信道自动配对 + 仪表盘 Dashboard + 陀螺仪体感控制
+ *  RoverC Remote  v3.3.0   -   M5Stack Cardputer ADV
+ *  ESP-NOW 信道自动配对 + 仪表盘 Dashboard + 陀螺仪体感控制 + 舵机夹爪
  * ==================================================================
  *  硬件: ESP32-S3FN8 / 1.14" 240x135 / 56 键(TCA8418) / BMI270
  *  链路: ESP-NOW 广播 rc_cmd_t (50Hz) -> RoverC 主控(StickC Plus2)
@@ -24,6 +24,7 @@
  *    X              急停锁
  *    R              屏幕上下翻转
  *    P              重新配对
+ *    Z              夹爪 开 / 合 切换 (RoverC Pro)
  *    摇晃设备        触发急停(体感模式下的手势保险)
  * ==================================================================
  */
@@ -47,6 +48,9 @@
 #define C_ORG 0xFC60
 #define C_RED 0xF800
 #define C_WHT 0xFFFF
+#define C_BLU 0x2945        // 夹爪面板底色(深, 不抢焦点)
+#define C_CYN 0x07FF        // 夹爪-张开
+#define C_PUR 0x8010        // 夹爪-夹紧
 
 // ---------------- 体感参数 ----------------
 static const float TILT_DZ_ANGLE = 4.0f;    // 角度死区(度)
@@ -71,6 +75,13 @@ PairState pState = P_TRY;
 int outX = 0, outY = 0, outZ = 0;
 int limitPct = 70;
 bool estop = false;
+
+// ---- 夹爪 (RoverC Pro 才有) ----
+// 遥控端只发"开 / 合 / 保持"三态指令, 具体角度由主控限幅后决定
+uint8_t gripCmd = RC_GRIP_HOLD;      // 最近一次发给主控的夹爪指令
+uint8_t gripDeg = 0xFF;              // 主控回传的实际角度, 0xFF = 还没有
+bool    gripOk = false;              // 主控报告舵机可用
+bool    gripMoving = false;          // 夹爪正在动(等回传角度收敛)
 
 bool imuOk = false;
 float accBias[3] = {0, 0, 0};
@@ -162,6 +173,9 @@ static void onRecv(const uint8_t *mac, const uint8_t *data, int len) {
         teleValid = true;
         lastTeleMs = millis();
         teleRx++;
+        // 夹爪实际角度回传
+        gripDeg = t.gripDeg;
+        gripOk = (t.gripOk != 0);
         if (!masterKnown) {
             memcpy(masterMac, mac, 6);
             memcpy(pendingPeerMac, mac, 6);
@@ -234,6 +248,12 @@ static void sendCmd() {
     c.limit = (uint8_t)limitPct;
     c.flags = (estop ? RC_FLAG_ESTOP : 0) | (mode == MODE_TILT ? RC_FLAG_TILT : 0) |
               (calibrating ? RC_FLAG_CAL : 0) | (pState != P_LINKED ? RC_FLAG_PAIR : 0);
+    // 夹爪: 只有在有明确指令时才带 GRIP 标志, 否则主控保持当前角度
+    c.gripper = gripCmd;
+    c.gripDeg = 0xFF;
+    if (gripCmd != RC_GRIP_HOLD) {
+        c.flags |= RC_FLAG_GRIP;
+    }
     c.seq = seq++;
     c.chk = rc_checksum((const uint8_t *)&c, sizeof(c));
     if (cmdUnicast && masterKnown) {
@@ -431,7 +451,7 @@ static void updateKeys() {
     }
 
     // 单次动作键：用"边沿检测"，避免依赖 keysState 的刷新时机
-    static const char kActions[] = {'r', 'p', 't', 'c', 'x', 'g', '1', '2', '3', '4', '5'};
+    static const char kActions[] = {'r', 'p', 't', 'c', 'x', 'g', 'z', '1', '2', '3', '4', '5'};
     static bool prevDown[sizeof(kActions)] = {false};
     for (unsigned i = 0; i < sizeof(kActions); i++) {
         bool down = kb.isKeyPressed(kActions[i]);
@@ -467,6 +487,11 @@ static void updateKeys() {
                     limitPct = (limitPct == 100) ? 30 : (limitPct == 30) ? 50
                              : (limitPct == 50) ? 70 : (limitPct == 70) ? 85 : 100;
                     break;
+                case 'z':   // 夹爪 开/合 切换 (RoverC Pro)
+                    gripCmd = (gripCmd == RC_GRIP_CLOSE) ? RC_GRIP_OPEN : RC_GRIP_CLOSE;
+                    gripMoving = true;
+                    M5.Speaker.tone(gripCmd == RC_GRIP_CLOSE ? 1700 : 2900, 90);
+                    break;
                 case '1': limitPct = 30; break;
                 case '2': limitPct = 50; break;
                 case '3': limitPct = 70; break;
@@ -484,6 +509,20 @@ static void bar(int x, int y, int w, int h, int pct, uint16_t col, uint16_t bg) 
     int fill = (w - 2) * constrain(pct, 0, 100) / 100;
     canvas.fillRect(x + 1, y + 1, fill, h - 2, col);
     if (fill < w - 2) canvas.fillRect(x + 1 + fill, y + 1, w - 2 - fill, h - 2, bg);
+}
+
+// 紧凑版夹爪图标(横排, 高 11px): 上下两根钳指, 张口大小随角度变化
+// gap = 5(全开) .. 1(夹紧), 开口朝右, 像真的钳子
+static void drawClawMini(int cx, int cy, int deg, uint16_t col) {
+    int gap = 1 + (45 - constrain(deg, 0, 45)) * 4 / 45;
+    // 上钳指
+    canvas.fillTriangle(cx - 8, cy - 6, cx + 2, cy - gap, cx + 2, cy - gap + 1, col);
+    canvas.fillTriangle(cx - 8, cy - 6, cx - 8, cy - 5, cx + 2, cy - gap + 1, col);
+    // 下钳指
+    canvas.fillTriangle(cx - 8, cy + 6, cx + 2, cy + gap, cx + 2, cy + gap - 1, col);
+    canvas.fillTriangle(cx - 8, cy + 6, cx - 8, cy + 5, cx + 2, cy + gap - 1, col);
+    // 夹着的物件
+    if (deg <= 30) canvas.fillRect(cx - 4, cy - gap + 2, 5, gap * 2 - 4, C_Y);
 }
 
 static void drawPairing() {
@@ -585,6 +624,45 @@ static void drawDashboard() {
         if (h > 0) canvas.fillRect(bx + 11, 85 + (v >= 0 ? 15 - h : 1), 6, h, c);
     }
 
+    // ---------- 夹爪面板 (RoverC Pro) ----------
+    // 放在四轮条正下方, 底栏之上。240x135 空间紧张, 用紧凑排版。
+    {
+        const int px = 4, py = 102, pw = 118, ph = 11;
+        canvas.fillRoundRect(px, py, pw, ph, 3, C_BLU);
+        canvas.drawRoundRect(px, py, pw, ph, 3, C_DIM);
+
+        canvas.setTextColor(C_DIM, C_BLU);
+        canvas.setCursor(px + 3, py + 2);
+        canvas.print("GRIP");
+
+        if (gripDeg == 0xFF) {
+            canvas.setTextColor(0x4A69, C_BLU);
+            canvas.setCursor(px + 30, py + 2);
+            canvas.print("N/A  no servo");
+        } else {
+            bool closed = (gripDeg >= RC_GRIP_CLOSE_DEG - 3);
+            uint16_t gc = closed ? C_PUR : C_CYN;
+            // 钳口图标
+            drawClawMini(px + 36, py + 5, gripDeg, gc);
+            // 角度数值 + 单位
+            canvas.setTextColor(gc, C_BLU);
+            canvas.setCursor(px + 46, py + 2);
+            canvas.printf("%2u", (unsigned)gripDeg);
+            canvas.setTextColor(C_DIM, C_BLU);
+            canvas.setCursor(px + 58, py + 2);
+            canvas.print("d");
+            // 竖直开合条: 直观表示钳口张开程度
+            const int bx = px + 70, bw = 6;
+            canvas.drawRect(bx, py + 2, bw, 7, C_DIM);
+            int fh = (7 - 2) * gripDeg / RC_GRIP_MAX_DEG;
+            if (fh > 0) canvas.fillRect(bx + 1, py + 8 - fh, bw - 2, fh, gc);
+            // 状态文字
+            canvas.setTextColor(gc, C_BLU);
+            canvas.setCursor(px + 80, py + 2);
+            canvas.print(closed ? "HOLD" : "OPEN");
+        }
+    }
+
     // ---------- 右：状态 ----------
     canvas.setTextColor(C_DIM, C_BG);
     canvas.setCursor(126, 20);
@@ -631,7 +709,7 @@ static void drawDashboard() {
     canvas.drawFastHLine(0, 113, 240, C_HDR);
     canvas.setTextColor(C_DIM, C_BG);
     canvas.setCursor(5, 117);
-    canvas.print("W A S D move   Q E turn   SPACE stop");
+    canvas.print("W A S D move   Q E turn   SPACE stop   Z grip");
     canvas.setCursor(5, 127);
     canvas.print("T tilt C cal G gear X stop P pair R flip");
 }
@@ -655,7 +733,7 @@ void setup() {
 
     Serial.begin(115200);
     delay(100);
-    Serial.println("\n[remote] RoverC Remote v3.2.1 (Cardputer ADV, ch pairing)");
+    Serial.println("\n[remote] RoverC Remote v3.3.0 (Cardputer ADV, ch pairing + gripper)");
 
     imuOk = M5.Imu.isEnabled();
     Serial.printf("[remote] IMU=%s\n", imuOk ? "BMI270 OK" : "NOT FOUND");
@@ -682,7 +760,7 @@ void setup() {
     canvas.print("ROVERC REMOTE");
     canvas.setTextSize(1);
     canvas.setCursor(20, 70);
-    canvas.printf("v3.2.1  ch pairing  saved=%d", (int)savedCh);
+    canvas.printf("v3.3.0  ch pairing  saved=%d", (int)savedCh);
     canvas.pushSprite(0, 0);
     M5.Speaker.tone(2000, 80);
 }
@@ -706,6 +784,9 @@ void loop() {
     if (millis() - lastSendMs >= (1000 / RC_CMD_HZ)) {
         lastSendMs = millis();
         sendCmd();
+        // 夹爪指令只发一次, 之后回到 HOLD —— 边沿语义,
+        // 这样即使后面丢包, 主控也不会反复收到"夹紧"而顶死舵机
+        if (gripCmd != RC_GRIP_HOLD) gripCmd = RC_GRIP_HOLD;
     }
 
     // 链路超时
