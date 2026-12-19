@@ -1,6 +1,6 @@
 # 📤 M5Burner 发布资料 ② — 遥控端 A (M5Stack Cardputer ADV)
 
-> 版本 v3.2.1 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
+> 版本 v3.3.0 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
 
 ---
 
@@ -8,11 +8,11 @@
 
 | 表单字段 | 填写内容 |
 | --- | --- |
-| **固件名称** | `RoverC Remote (Cardputer ADV) v3.2.1` |
+| **固件名称** | `RoverC Remote (Cardputer ADV) v3.3.0` |
 | **固件类型** | `工具` |
 | **适配设备** | `Cardputer ADV` |
 | **固件描述** | 见下方「固件描述」 |
-| **版本号** | `3.2.1` |
+| **版本号** | `3.3.0` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_remote.png` (800×600) |
@@ -53,7 +53,16 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack Cardputer ADV 手持遥控�
 - `1`~`5` 直接设限速
 - `P` 强制重新配对（清空当前信道，从 1 重扫）
 - `R` 屏幕上下翻转 180°
+- **`Z` 夹爪 张开 / 夹紧 切换**（RoverC Pro）
 - 摇晃设备 = 手势急停（只停，不解除锁定）
+
+**🦾 RoverC Pro 伺服夹爪**
+
+dashboard 底部有独立的 GRIP 面板：钳口图标（开口大小随角度变化）+ 角度数值 + 竖直开合条 + OPEN/HOLD 状态。
+张开显示青色，夹紧显示紫色；标准版 RoverC 显示 `N/A no servo`。
+
+- 机械行程 **0–45°**（SG92R），张开 2°，夹紧 42°
+- 主控侧做了 2° 死区与 0–45° 硬限幅，防舵机堵转发热
 
 **体感操作**
 
@@ -73,9 +82,9 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack Cardputer ADV 手持遥控�
 ## 版本说明
 
 ```markdown
-## v3.2.1
+## v3.3.0
 
-- 🤖 三端固件版本号统一为 v3.2.1（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
+- 🤖 三端固件版本号统一为 v3.3.0（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
 - 📦 整包补齐 `boot_app0`（OTA 数据分区），M5Burner 烧录后 OTA 分区不再为空
 - 🔧 恢复 `merge_bin.py` 构建后置脚本，`pio run` 会自动产出 0x0 起始的完整整包
 - 📄 文档与发布流程同步更新
@@ -118,6 +127,6 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack Cardputer ADV 手持遥控�
 | SHA256 | `b43f35c563126c60515508bc0389059eb17cb2c54cda51f30acd6538ef120334` |
 | 芯片 | ESP32-S3FN8 (M5Stack Cardputer ADV) |
 | 烧录地址 | `0x0`（完整整包） |
-| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.2.1/RoverC_Remote_CardputerADV_merged.bin |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.0/RoverC_Remote_CardputerADV_merged.bin |
 
 整包结构：bootloader @ `0x0` · 分区表 @ `0x8000` · boot_app0 @ `0xe000` · app @ `0x10000`。

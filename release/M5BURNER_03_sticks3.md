@@ -1,6 +1,6 @@
 # 📤 M5Burner 发布资料 ③ — 遥控端 B (M5Stack StickS3)
 
-> 版本 v3.2.1 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
+> 版本 v3.3.0 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
 
 ---
 
@@ -8,11 +8,11 @@
 
 | 表单字段 | 填写内容 |
 | --- | --- |
-| **固件名称** | `RoverC Remote (StickS3) v3.2.1` |
+| **固件名称** | `RoverC Remote (StickS3) v3.3.0` |
 | **固件类型** | `工具` |
 | **适配设备** | `StickS3` |
 | **固件描述** | 见下方「固件描述」 |
-| **版本号** | `3.2.1` |
+| **版本号** | `3.3.0` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_sticks3.png` (800×600) |
@@ -73,9 +73,9 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack StickS3 (K150) 迷你遥控�
 ## 版本说明
 
 ```markdown
-## v3.2.1
+## v3.3.0
 
-- 🤖 三端固件版本号统一为 v3.2.1（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
+- 🤖 三端固件版本号统一为 v3.3.0（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
 - 📦 整包补齐 `boot_app0`（OTA 数据分区），M5Burner 烧录后 OTA 分区不再为空
 - 🔧 新增 `merge_bin.py` 构建后置脚本，`pio run` 会自动产出 0x0 起始的完整整包
 - 📄 文档与发布流程同步更新
@@ -122,7 +122,7 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack StickS3 (K150) 迷你遥控�
 | SHA256 | `16c4b0194b04f991ef0f6f8a36a72d134799e7294a2da54b0cef6ab5f931c854` |
 | 芯片 | ESP32-S3-PICO-1-N8R8 |
 | 烧录地址 | `0x0`（完整整包） |
-| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.2.1/RoverC_Remote_StickS3_merged.bin |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.0/RoverC_Remote_StickS3_merged.bin |
 
 M5Burner 上传时直接选这个 `.bin` 即可，不用改任何偏移。
 

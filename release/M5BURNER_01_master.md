@@ -1,6 +1,6 @@
 # 📤 M5Burner 发布资料 ① — 主控 (M5StickC Plus2)
 
-> 版本 v3.2.1 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
+> 版本 v3.3.0 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
 
 ---
 
@@ -8,11 +8,11 @@
 
 | 表单字段 | 填写内容 |
 | --- | --- |
-| **固件名称** | `RoverC Master v3.2.1` |
+| **固件名称** | `RoverC Master v3.3.0` |
 | **固件类型** | `工具` |
 | **适配设备** | `StickC-Plus2` |
 | **固件描述** | 见下方「固件描述」 |
-| **版本号** | `3.2.1` |
+| **版本号** | `3.3.0` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_master.png` (800×600) |
@@ -58,9 +58,21 @@ RoverC 麦轮小车 **主控固件** — 插在 M5Stack RoverC 底座上的 M5St
 上电后主控与遥控端各自扫描 1~13 信道，握手成功即锁定并写入 NVS，下次开机秒连。
 主控侧也可长按 A 键强制重扫。同一辆车上若同时开两支遥控端，谁先握手谁连上，另一支自动转入扫描等下一轮。
 
+**🦾 RoverC Pro 伺服夹爪**（仅 K036-B Pro 版有）
+
+本固件支持 RoverC **Pro** 版本自带的 SG92R 舵机夹爪，通过底座 I2C（`0x38`）的 `0x10` 寄存器控制。
+标准版 RoverC 无此机构，写入无人应答，不会有任何副作用。
+
+- 遥控端按 `Z` 键切换 **张开 / 夹紧**
+- 机械行程 **0–45°**（500–1000 µs）：张开 2°，夹紧 42°（留余量不顶死）
+- 夹爪运动期间轮速自动压到 30%（700mAh 电池同时供 4 电机 + 舵机，满载叠加容易欠压）
+- 急停只停电机、**不动夹爪**，夹持的物品不会掉
+- 指令用边沿语义：丢包时夹爪保持原位，不会跳到未知角度
+
 **烧录说明**
 
 - 完整 flash 镜像（bootloader + 分区表 + boot_app0 + app），烧录地址 `0x0`
+- **必须与遥控端固件烧同一版本**（协议 `ver=4`），v3.2.1 及更早的遥控端固件不兼容
 - **必须与遥控端固件烧同一版本**（协议头 `ver=3`），版本不一致的帧会被直接丢弃
 - 刷写会清空已记忆的信道，首次开机需重新配对
 ```
@@ -70,9 +82,9 @@ RoverC 麦轮小车 **主控固件** — 插在 M5Stack RoverC 底座上的 M5St
 ## 版本说明
 
 ```markdown
-## v3.2.1
+## v3.3.0
 
-- 🤖 三端固件版本号统一为 v3.2.1（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
+- 🤖 三端固件版本号统一为 v3.3.0（主控 / Cardputer ADV 遥控端 / StickS3 遥控端）
 - 📦 主控整包补齐 `boot_app0`（OTA 数据分区），M5Burner 烧录后 OTA 分区不再为空
 - 📄 文档与发布流程同步更新
 
@@ -116,6 +128,6 @@ RoverC 麦轮小车 **主控固件** — 插在 M5Stack RoverC 底座上的 M5St
 | SHA256 | `370db85624258fd8cc0e9a206117c05363d0471c1a91be7d110c6172471c0eb7` |
 | 芯片 | ESP32-PICO-V3-02 (M5StickC Plus2) |
 | 烧录地址 | `0x0`（完整整包） |
-| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.2.1/RoverC_Master_merged.bin |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.0/RoverC_Master_merged.bin |
 
 整包结构：bootloader @ `0x1000` · 分区表 @ `0x8000` · boot_app0 @ `0xe000` · app @ `0x10000`。
