@@ -9,6 +9,10 @@
 import os
 from PIL import Image, ImageDraw, ImageFont
 
+# KEY_MODE=1 -> 渲染 v1.1 用的纯键盘 dashboard (无 TILT 模式, 无姿态数据)
+KEY_MODE = os.environ.get("KEY_MODE", "0") == "1"
+TAG = "key" if KEY_MODE else "tilt"
+
 S = 3                      # 放大倍数
 W, H = 240 * S, 135 * S
 
@@ -89,8 +93,8 @@ for i in range(4):
     bh = 3 + i * 2
     rect(64 + i * 6, 12 - bh, 4, bh, C_GRN if i < 3 else 0x39E7)
 text(96, 4, "VEH  87%", C_DIM)
-rect(170, 2, 66, 11, C_GRN)
-text(178, 4, "TILT MODE", 0x0000, F1B)
+rect(170, 2, 66, 11, C_GRN if not KEY_MODE else C_ORG)
+text(178, 4, "KEY  MODE" if KEY_MODE else "TILT MODE", 0x0000, F1B)
 
 # ---------------- 左：输出向量 ----------------
 text(6, 21, "X", C_DIM)
@@ -138,8 +142,12 @@ rect(127, 32, fill, 7, C_Y)
 rect(127 + fill, 32, 104 - fill, 7, DARKBAR)
 
 text(126, 45, "BAT REM  76%", C_DIM)
-text(126, 57, "P +14 R -22", C_WHT)
-text(126, 69, "GYR   +38 dps", C_WHT)
+if KEY_MODE:
+    text(126, 57, "WASD/QE  move", C_WHT)
+    text(126, 69, "TX 50Hz  seq", C_WHT)
+else:
+    text(126, 57, "P +14 R -22", C_WHT)
+    text(126, 69, "GYR   +38 dps", C_WHT)
 text(126, 81, "LQ 100%  5Hz", C_DIM)
 
 rect(126, 93, 106, 16, C_GRN)
@@ -148,11 +156,14 @@ text(146, 96, "RUN", 0x0000, F2)
 # ---------------- 底栏 ----------------
 d.line([0, 113 * S, W, 113 * S], fill=rgb565(C_HDR))
 text(5, 117, "W A S D move   Q E turn   SPACE stop   Z grip", C_DIM)
-text(5, 127, "T tilt C cal G gear X stop P pair R flip", C_DIM)
+if KEY_MODE:
+    text(5, 127, "G gear X stop P pair R flip", C_DIM)
+else:
+    text(5, 127, "T tilt C cal G gear X stop P pair R flip", C_DIM)
 
 out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")
 os.makedirs(out_dir, exist_ok=True)
-out = os.path.join(out_dir, "dashboard_preview.png")
+out = os.path.join(out_dir, "dashboard_preview_key.png" if KEY_MODE else "dashboard_preview.png")
 img.save(out)
 print("saved", out, img.size)
 

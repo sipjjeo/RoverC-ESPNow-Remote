@@ -99,9 +99,10 @@ def render_master():
     return im
 
 
-def render_remote():
+def render_remote(key_only=False):
     """遥控端 dashboard, 直接用 render_dashboard.py 的输出"""
-    return Image.open(os.path.join(DOCS, "dashboard_preview.png")).convert("RGB")
+    name = "dashboard_preview_key.png" if key_only else "dashboard_preview.png"
+    return Image.open(os.path.join(DOCS, name)).convert("RGB")
 
 
 def render_pairing():
@@ -113,7 +114,7 @@ def make_master():
     d = ImageDraw.Draw(img)
     header(img, d, "ROVERC MASTER", "M5StickC Plus2  +  RoverC HAT", ACCENT2)
 
-    d.text((24, 90), "主控固件   v3.2.1", font=F_BODY_B, fill=WHITE)
+    d.text((24, 90), "主控固件   v3.3.3", font=F_BODY_B, fill=WHITE)
     d.text((24, 112), "ESP32-PICO-V3-02   /   8MB Flash   /   I2C 0x38 (G0/G26)",
            font=F_BODY, fill=DIM)
 
@@ -152,16 +153,21 @@ def make_master():
     print("saved", path, img.size)
 
 
-def make_remote():
+def make_remote(v11=False):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    header(img, d, "ROVERC REMOTE", "M5Stack Cardputer ADV", ACCENT)
+    if v11:
+        header(img, d, "ROVERC REMOTE", "M5Stack Cardputer v1.1", ACCENT)
+        d.text((24, 90), "遥控固件   v3.3.3", font=F_BODY_B, fill=WHITE)
+        d.text((24, 112), "ESP32-S3FN8   /   240x135   /   74HC138 键盘   /   无 IMU (纯键盘)",
+               font=F_BODY, fill=DIM)
+    else:
+        header(img, d, "ROVERC REMOTE", "M5Stack Cardputer ADV", ACCENT)
+        d.text((24, 90), "遥控固件   v3.3.3", font=F_BODY_B, fill=WHITE)
+        d.text((24, 112), "ESP32-S3FN8   /   240x135   /   TCA8418 键盘   /   BMI270 体感",
+               font=F_BODY, fill=DIM)
 
-    d.text((24, 90), "遥控固件   v3.2.1", font=F_BODY_B, fill=WHITE)
-    d.text((24, 112), "ESP32-S3FN8   /   240x135   /   TCA8418 键盘   /   BMI270 体感",
-           font=F_BODY, fill=DIM)
-
-    dash = render_remote()
+    dash = render_remote(v11)
     pair = render_pairing()
     tw, th = dash.size
     nw = 360
@@ -179,8 +185,12 @@ def make_remote():
 
     y = oy + nh + 30
     d.text((24, y), "操控", font=F_BODY_B, fill=ACCENT)
-    d.text((24, y + 24), "WASD 前后左右平移  Q/E 原地旋转  Space 按住停车  T 键盘⇄体感  C 体感归零  X 急停  G 循环限速  P 重新配对  R 翻转屏幕",
-           font=cjk(13), fill=WHITE)
+    if v11:
+        d.text((24, y + 24), "WASD 前后左右平移  Q/E 原地旋转  Space 按住停车  X 急停  G 循环限速  P 重新配对  R 翻转屏幕  Z 夹爪",
+               font=cjk(13), fill=WHITE)
+    else:
+        d.text((24, y + 24), "WASD 前后左右平移  Q/E 原地旋转  Space 按住停车  T 键盘⇄体感  C 体感归零  X 急停  G 循环限速  P 重新配对  R 翻转屏幕  Z 夹爪",
+               font=cjk(13), fill=WHITE)
 
     y += 52
     d.text((24, y), "链路", font=F_BODY_B, fill=ACCENT)
@@ -189,12 +199,22 @@ def make_remote():
 
     y += 52
     d.text((24, y), "安全", font=F_BODY_B, fill=ACCENT)
-    d.text((24, y + 24), "摇晃设备 = 手势急停 (只停车, 不解除锁定)", font=F_BODY, fill=WARN)
+    if v11:
+        d.text((24, y + 24), "无体感, 全部靠键盘; 夹爪用主控 IMU 敲击触发 (主控发 TAP,on)",
+               font=F_BODY, fill=WARN)
+    else:
+        d.text((24, y + 24), "摇晃设备 = 手势急停 (只停车, 不解除锁定)", font=F_BODY, fill=WARN)
 
     y += 52
-    d.text((24, y), "烧录地址 0x0   |   必须与 StickC Plus2 主控烧同一版本 (协议 ver=3)", font=F_BODY, fill=DIM)
+    if v11:
+        d.text((24, y), "烧录地址 0x0   |   本板 flash 为 GD 厂商, 需 --flash_mode dout",
+               font=F_BODY, fill=DIM)
+    else:
+        d.text((24, y), "烧录地址 0x0   |   必须与 StickC Plus2 主控烧同一版本 (协议 ver=4)",
+               font=F_BODY, fill=DIM)
 
-    path = os.path.join(DOCS, "m5burner_cover_remote.png")
+    path = os.path.join(DOCS, "m5burner_cover_cardputerv11.png" if v11
+                        else "m5burner_cover_remote.png")
     img.save(path)
     print("saved", path, img.size)
 
@@ -204,7 +224,7 @@ def make_sticks3():
     d = ImageDraw.Draw(img)
     header(img, d, "ROVERC REMOTE", "M5Stack StickS3 (K150)", ACCENT)
 
-    d.text((24, 90), "遥控固件   v3.2.1", font=F_BODY_B, fill=WHITE)
+    d.text((24, 90), "遥控固件   v3.3.3", font=F_BODY_B, fill=WHITE)
     d.text((24, 112), "ESP32-S3-PICO-1-N8R8   /   135x240 竖屏   /   BMI270 体感   /   250mAh",
            font=F_BODY, fill=DIM)
 
@@ -246,4 +266,5 @@ def make_sticks3():
 if __name__ == "__main__":
     make_master()
     make_remote()
+    make_remote(v11=True)
     make_sticks3()

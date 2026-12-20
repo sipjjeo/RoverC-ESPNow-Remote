@@ -4,7 +4,7 @@
 
 用一块 **M5Stack Cardputer ADV** 或 **M5Stack StickS3** 当遥控器，无线驱动插在 **M5StickC Plus2** 上的 **RoverC 麦轮小车**。
 
-链路走 ESP-NOW 直连，不需要路由器、不需要蓝牙配对、不需要电脑；两端上电自动扫信道握手，锁频后写进 NVS，断链自动重扫。遥控端带仪表盘、按键和 BMI270 陀螺仪体感控制。两支遥控端共用同一套协议与配对逻辑，主控固件完全不用改。
+链路走 ESP-NOW 直连，不需要路由器、不需要蓝牙配对、不需要电脑；两端上电自动扫信道握手，锁频后写进 NVS，断链自动重扫。遥控端带仪表盘、按键，ADV 与 StickS3 另有 BMI270 陀螺仪体感控制。三支遥控端共用同一套协议与配对逻辑，主控固件完全不用改。
 
 ![Build](https://github.com/sipjjeo/RoverC-ESPNow-Remote/actions/workflows/build.yml/badge.svg)
 
@@ -21,7 +21,7 @@
 - 🛑 **安全兜底**：500ms 收不到指令主控自动停车；急停锁、限速档、遥控端摇晃手势急停
 - 🎮 **双模操控**：键盘（WASD/QE）与陀螺仪体感（倾角→平移、角速度→旋转）随时切换
 - 🔍 **实机可观测**：两端都有 ASCII 串口心跳，`ch/link/rx/i2c/bat` 一眼看清链路状态
-- 📱 **两支遥控端可互换**：Cardputer ADV（键盘+体感）或 StickS3（体感+双键），同一主控都能配
+- 📱 **三支遥控端可互换**：Cardputer ADV（键盘+体感）、Cardputer v1.1（键盘，无体感）或 StickS3（体感+双键），同一主控都能配
 
 ## 🔧 硬件
 
@@ -30,8 +30,9 @@
 | 主控 | M5StickC Plus2 (K016-P2) | ESP32-PICO-V3-02 / 8MB Flash / 200mAh |
 | 底盘 | M5Stack RoverC (K036) | 4×N20 麦轮 / I2C 0x38 / SCL=G26 SDA=G0 |
 | 底盘（Pro） | M5Stack RoverC **Pro** (K036-B) | 同上 + **SG92R 伺服夹爪** + 2× 舵机拓展口 + 16340 可换电池 |
-| 遥控 A | M5Stack Cardputer ADV | ESP32-S3FN8 / 240×135 / TCA8418 键盘 / BMI270 |
-| 遥控 B | M5Stack StickS3 (K150) | ESP32-S3-PICO-1-N8R8 / 135×240 / BMI270 / IR / 250mAh |
+| 遥控 A | M5Stack Cardputer **ADV** | ESP32-S3FN8 / 240×135 / TCA8418 键盘 / BMI270 |
+| 遥控 B | M5Stack Cardputer **v1.1** | ESP32-S3FN8 / 240×135 / 74HC138 键盘 / **无 IMU** |
+| 遥控 C | M5Stack StickS3 (K150) | ESP32-S3-PICO-1-N8R8 / 135×240 / BMI270 / IR / 250mAh |
 
 ### 🦾 RoverC Pro 的伺服夹爪
 
@@ -63,16 +64,18 @@
 > ⚠️ IMU 只能感知敲击，**感知不到物体是否还在爪子里**，所以是 toggle（敲一下夹紧、再敲一下张开），
 > 不是"物体移开自动松开"。后者需要外接红外反射/ToF 传感器。
 
-### 📱 两支遥控端怎么选
+### 📱 三支遥控端怎么选
 
-| | Cardputer ADV | StickS3 |
-| --- | --- | --- |
-| 操作方式 | 键盘（WASD/QE）+ 体感 | 纯体感 + 两个按键 |
-| 体积 | 大，需双手 | 48×24×15mm，单手，磁吸背板 |
-| 屏幕 | 240×135 横屏 | 135×240 竖屏 |
-| 适合 | 桌面调试、精细走位 | 随手拿起来就跑 |
+| | Cardputer ADV | Cardputer v1.1 | StickS3 |
+| --- | --- | --- | --- |
+| 操作方式 | 键盘（WASD/QE）+ 体感 | 键盘（WASD/QE），**无体感** | 纯体感 + 两个按键 |
+| 体积 | 大，需双手 | 大，需双手 | 48×24×15mm，单手，磁吸背板 |
+| 屏幕 | 240×135 横屏 | 240×135 横屏 | 135×240 竖屏 |
+| 键盘驱动 | TCA8418（I²C） | 74HC138（PIO 矩阵） | — |
+| 适合 | 桌面调试、精细走位 | 有 ADV 但想省钱的键盘方案 | 随手拿起来就跑 |
+| 固件 | `...CardputerADV_merged.bin` | `...CardputerV11_merged.bin` | `...StickS3_merged.bin` |
 
-两者协议一致、可以互换；同一辆车上谁先握手谁连上，另一个会自动转入扫描等下一轮。详见 [docs/sticks3.md](docs/sticks3.md)。
+三者协议一致、可以互换；同一辆车上谁先握手谁连上，另一个会自动转入扫描等下一轮。详见 [docs/sticks3.md](docs/sticks3.md)。
 
 ## 🏗️ 系统结构
 
@@ -124,6 +127,7 @@ pio run -t upload
 | --- | --- | --- |
 | 主控 StickC Plus2 | `firmware/src/main.cpp` | `firmware/RoverC_Master_merged.bin` |
 | 遥控 A Cardputer ADV | `remote-cardputer/src/main.cpp` | `remote-cardputer/RoverC_Remote_CardputerADV_merged.bin` |
+| 遥控 A' Cardputer v1.1 | 同上（`-DROVERC_NO_IMU`） | `remote-cardputer/RoverC_Remote_CardputerV11_merged.bin` |
 | 遥控 B StickS3 | `remote-sticks3/src/main.cpp` | `remote-sticks3/RoverC_Remote_StickS3_merged.bin` |
 
 三个整包都是 `pio run` 后由各工程的 `merge_bin.py` 自动合并出的（bootloader + partitions + boot_app0 + app），
@@ -228,12 +232,21 @@ S,ch=2,state=linked,imu=1,x=0,y=0,z=0,lim=70,estop=0,link=1,lq=100,tx=40,pair=1,
 
 ## 📊 项目状态
 
-- 信道配对、体感、键盘、dashboard：Cardputer 端已在实机跑通
-- StickS3 端：**已实机跑通**（`board=26`、`135x240`、`BMI270 OK`、ch=2 配对、单播 peer、KEY1 急停均验证），详见 [docs/verification.md](docs/verification.md)
-- 主控 I2C 0x38 在线、电池读数正常
+**已实机验证**（详见 [docs/verification.md](docs/verification.md)）
+
+- ✅ **主控**：夹爪 `G,close`→85°、`G,open`→0°、`G,200`→限幅 90°、渐进闭合 1.7 秒、`TAP,on/off` 敲击模式开关
+- ✅ **Cardputer ADV**：`IMU=BMI270 OK`、自动配对（`link=1 peer=1`）、**Z 键夹爪实测**（CLOSE↔OPEN）
+- ✅ **Cardputer v1.1**：自动配对、`imu=0` 正确降级（无体感）、GD flash 用 `--flash_mode dout` 正常启动
+- ✅ **StickS3**：`board=26`、`135x240`、`BMI270 OK`、ch=2 配对、单播 peer、KEY1 急停
+- ✅ 主控 I2C 0x38 在线、电池读数正常
+
+**未验证 / 已知问题**
+
+- ⚠️ **四轮实际行走尚未做地面验证**（链路层与夹爪均已通，电机动作待测）
+- ⚠️ IMU 敲击自动抓取的**触发动作本身未实测**（命令链路已通）
 - 已知：StickS3 端 `tx≈38~40Hz`，未达到 50Hz 目标；StickS3 的 KEY2 尚未在日志中复现
-- **四轮实际行走尚未做地面验证**（链路层已通，电机动作待测）
 - 已知：TCA8418 偶发单键幽灵事件（同一坐标重复上报），后续考虑加两帧稳定去抖
+- 已知：Cardputer v1.1 无 IMU，体感功能永久不可用（已优雅降级为纯键盘）
 
 ## 📂 目录结构
 
