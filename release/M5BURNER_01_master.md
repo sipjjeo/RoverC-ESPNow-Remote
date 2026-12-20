@@ -1,6 +1,6 @@
 # 📤 M5Burner 发布资料 — ① 主控 (M5StickC Plus2)
 
-> 版本 v3.3.3 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
+> 版本 v3.3.4 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
 
 ---
 
@@ -8,11 +8,11 @@
 
 | 表单字段 | 填写内容 |
 | --- | --- |
-| **固件名称** | `RoverC Master v3.3.3` |
+| **固件名称** | `RoverC Master v3.3.4` |
 | **固件类型** | `工具` |
 | **适配设备** | `StickC-Plus2` |
 | **固件描述** | 见下方「固件描述」 |
-| **版本号** | `3.3.3` |
+| **版本号** | `3.3.4` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_master.png` (800×600) |
@@ -79,7 +79,7 @@ RoverC 麦轮小车 **主控固件** — M5Stack StickC Plus2 直插 RoverC 底�
 ## 版本说明
 
 ```markdown
-## v3.3.3
+## v3.3.4
 
 - 📱 新增 Cardputer v1.1 专用固件（无 IMU 版，纯键盘）
 - 🔧 修正夹爪角度：官方角度模式 0–90°（夹紧 90 / 张开 0），之前误限到 45° 导致合不上
@@ -126,6 +126,6 @@ RoverC 麦轮小车 **主控固件** — M5Stack StickC Plus2 直插 RoverC 底�
 | SHA256 | `0885ebe708e22b26323d75d4316dfb8f95534174cd9569ddd0e096e50c63f3e0` |
 | 芯片 | ESP32-PICO-V3-02 (M5StickC Plus2) |
 | 烧录地址 | `0x0`（完整整包） |
-| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.3/RoverC_Master_merged.bin |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.4/RoverC_Master_merged.bin |
 
 整包结构：bootloader @ `0x1000` · 分区表 @ `0x8000` · boot_app0 @ `0xe000` · app @ `0x10000`。

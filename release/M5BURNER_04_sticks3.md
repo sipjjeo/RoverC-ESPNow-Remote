@@ -1,6 +1,6 @@
 # 📤 M5Burner 发布资料 — ④ 遥控端 C (StickS3)
 
-> 版本 v3.3.3 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
+> 版本 v3.3.4 · 复制本文件里的内容，按表单顺序填。固件文件在同目录 `release/`。
 
 ---
 
@@ -8,11 +8,11 @@
 
 | 表单字段 | 填写内容 |
 | --- | --- |
-| **固件名称** | `RoverC Remote (StickS3) v3.3.3` |
+| **固件名称** | `RoverC Remote (StickS3) v3.3.4` |
 | **固件类型** | `工具` |
 | **适配设备** | `StickS3` |
 | **固件描述** | 见下方「固件描述」 |
-| **版本号** | `3.3.3` |
+| **版本号** | `3.3.4` |
 | **项目链接** | `https://github.com/sipjjeo/RoverC-ESPNow-Remote` |
 | **版本说明** | 见下方「版本说明」 |
 | **封面图** | `release/m5burner_cover_sticks3.png` (800×600) |
@@ -66,7 +66,7 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack StickS3 (K150) 手持遥控�
 ## 版本说明
 
 ```markdown
-## v3.3.3
+## v3.3.4
 
 - 📱 新增 Cardputer v1.1 专用固件（无 IMU 版，纯键盘）
 - 🔧 修正夹爪角度：官方角度模式 0–90°（夹紧 90 / 张开 0），之前误限到 45° 导致合不上
@@ -113,6 +113,6 @@ RoverC 麦轮小车 **遥控端固件** — M5Stack StickS3 (K150) 手持遥控�
 | SHA256 | `bcac3ab7691115b74716dcb66530a1b7f126aceb77ab465cc109f8935beb48ca` |
 | 芯片 | ESP32-S3-PICO-1-N8R8 (M5Stack StickS3) |
 | 烧录地址 | `0x0`（完整整包） |
-| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.3/RoverC_Remote_StickS3_merged.bin |
+| 下载 | https://github.com/sipjjeo/RoverC-ESPNow-Remote/releases/download/v3.3.4/RoverC_Remote_StickS3_merged.bin |
 
 整包结构：bootloader @ `0x0` · 分区表 @ `0x8000` · boot_app0 @ `0xe000` · app @ `0x10000`。
